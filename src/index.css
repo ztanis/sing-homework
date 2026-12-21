@@ -12,4 +12,13 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-} 
+}
+
+/* The white covers scroll with the score, revealing a shadow at each hidden edge. */
+.staff {
+  background:
+    linear-gradient(to right, white 50%, transparent) left / 32px 100% no-repeat local,
+    linear-gradient(to left, white 50%, transparent) right / 32px 100% no-repeat local,
+    linear-gradient(to right, rgb(15 23 42 / 14%), transparent) left / 12px 100% no-repeat scroll,
+    linear-gradient(to left, rgb(15 23 42 / 14%), transparent) right / 12px 100% no-repeat scroll white;
+}

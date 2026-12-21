@@ -28,7 +28,7 @@ export function AuthPanel() {
 
   if (user) {
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-gray-700 max-w-[12rem] truncate" title={user.email ?? undefined}>
           {user.email}
         </span>
@@ -83,7 +83,7 @@ export function AuthPanel() {
 
       {open && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md space-y-4">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-full overflow-y-auto space-y-4">
             <h3 className="text-lg font-semibold">
               {mode === 'signin' ? t('auth.signInTitle') : t('auth.signUpTitle')}
             </h3>
@@ -116,7 +116,7 @@ export function AuthPanel() {
               {error && <p className="text-sm text-red-600">{error}</p>}
               {info && <p className="text-sm text-green-700">{info}</p>}
 
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setOpen(false)}

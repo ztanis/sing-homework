@@ -588,17 +588,19 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
       const measuresPerRow = 2;
       const rows = Math.ceil(measures.length / measuresPerRow);
       const totalHeight = rows * 220; // 200 height + 20 padding per row
-      container.style.height = `${totalHeight}px`;
-      factory.getContext().resize(800, totalHeight);
+      const measureWidth = 400;
+      const gap = 10;
+      const scoreWidth = gap + Math.min(measures.length, measuresPerRow) * (measureWidth + gap);
+      factory.getContext().resize(scoreWidth, totalHeight);
 
       // Create staves for each measure
       measures.forEach((measure, index) => {
         // Calculate x and y positions based on measure index
         const row = Math.floor(index / measuresPerRow);
         const col = index % measuresPerRow;
-        const x = 10 + col * 410; // 400 width + 10 padding
+        const x = gap + col * (measureWidth + gap);
         const y = 40 + row * 220; // 200 height + 20 padding between rows
-        const stave = factory.Stave({ x, y, width: 400 });
+        const stave = factory.Stave({ x, y, width: measureWidth });
         
         // Add clef only to first measure
         if (index === 0) {
@@ -1072,7 +1074,7 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 [overflow-wrap:anywhere]">
       <input
         ref={importInputRef}
         type="file"
@@ -1097,9 +1099,9 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
                 <div key={exercise.id} className="flex justify-between items-center p-2 hover:bg-gray-50 rounded gap-3">
                   <button
                     onClick={() => loadExercise(exercise)}
-                    className="flex-1 text-left flex items-center gap-3"
+                    className="min-w-0 flex-1 text-left flex items-center gap-3"
                   >
-                    <span className="truncate">{exercise.name}</span>
+                    <span className="min-w-0">{exercise.name}</span>
                     <span
                       className={`text-xs font-semibold px-2 py-0.5 rounded border ${
                         isPreset
@@ -1131,9 +1133,9 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
         </div>
       )}
 
-      <div className="flex justify-between items-center">
-        <div className="flex items-center gap-3">
-          <h2 className="text-2xl font-bold">{currentExercise.name}</h2>
+      <div>
+        <h2 className="mb-3 text-2xl font-bold">{currentExercise.name}</h2>
+        <div className="relative flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span
               className={`text-xs font-semibold px-2 py-0.5 rounded border ${
@@ -1150,7 +1152,7 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
                   ? t('exercise.tag.cloud')
                   : t('exercise.tag.memory')}
             </span>
-            <div className="relative group">
+            <div className="group">
               <button
                 type="button"
                 className="p-1 rounded hover:bg-gray-100 text-gray-600"
@@ -1158,7 +1160,7 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
               >
                 <InformationCircleIcon className="w-5 h-5" />
               </button>
-              <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 top-full mt-2 w-80 z-10">
+              <div className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity absolute left-0 top-full mt-2 w-full max-w-xs z-10">
                 <div className="bg-gray-900 text-white text-xs rounded px-3 py-2 shadow-lg">
                   <div className="font-semibold mb-1">{t('exercise.typeInfo.title')}</div>
                   <div>
@@ -1172,20 +1174,20 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
               </div>
             </div>
           </div>
-        </div>
-        <div className="space-x-4">
-          <button
-            onClick={exportExerciseToJson}
-            className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
-          >
-            {t('exercise.export')}
-          </button>
-          <button
-            onClick={saveExercise}
-            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-          >
-            {t('exercise.save')}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={exportExerciseToJson}
+              className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
+            >
+              {t('exercise.export')}
+            </button>
+            <button
+              onClick={saveExercise}
+              className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+            >
+              {t('exercise.save')}
+            </button>
+          </div>
         </div>
       </div>
       {cloudError && !showMenu && (
@@ -1312,7 +1314,7 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
             <p className="mb-3 text-xs text-amber-600">{t('exercise.variants.hint')}</p>
           )}
           {showAddVariant ? (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <input
                 type="text"
                 value={newVariantInput}
@@ -1331,7 +1333,7 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
                   }
                 }}
                 autoFocus
-                className="border border-amber-300 rounded px-2 py-1 flex-1 text-sm"
+                className="border border-amber-300 rounded px-2 py-1 min-w-0 basis-40 flex-1 text-sm"
                 placeholder={t('exercise.variants.addPlaceholder')}
               />
               <button
@@ -1366,23 +1368,25 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
 
       {/* Global Playback Speed Control */}
       <div className="bg-gray-50 rounded-lg border border-gray-200 p-4">
-        <div className="flex items-center space-x-4">
-          <span className="text-lg font-semibold text-gray-800">{t('playback.speed')}</span>
-          <select
-            value={playbackSpeed}
-            onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
-            className="px-3 py-1 border rounded bg-white"
-          >
-            <option value="0.25">0.25x</option>
-            <option value="0.5">0.5x</option>
-            <option value="0.75">0.75x</option>
-            <option value="1">1x</option>
-            <option value="1.25">1.25x</option>
-            <option value="1.5">1.5x</option>
-            <option value="1.75">1.75x</option>
-            <option value="2">2x</option>
-          </select>
-          <div className="flex items-center space-x-2 ml-4">
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-lg font-semibold text-gray-800">{t('playback.speed')}</span>
+            <select
+              value={playbackSpeed}
+              onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
+              className="px-3 py-1 border rounded bg-white"
+            >
+              <option value="0.25">0.25x</option>
+              <option value="0.5">0.5x</option>
+              <option value="0.75">0.75x</option>
+              <option value="1">1x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+              <option value="1.75">1.75x</option>
+              <option value="2">2x</option>
+            </select>
+          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-lg font-semibold text-gray-800">{t('playback.autoNext')}</span>
             <button
               onClick={() => setAutoPlayNext(!autoPlayNext)}
@@ -1393,7 +1397,7 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
               {autoPlayNext ? t('toggle.on') : t('toggle.off')}
             </button>
           </div>
-          <div className="flex items-center space-x-2 ml-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-lg font-semibold text-gray-800">{t('playback.octaveLower')}</span>
             <button
               onClick={() => setPlayOneOctaveLower(!playOneOctaveLower)}
@@ -1404,31 +1408,33 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
               {playOneOctaveLower ? t('toggle.on') : t('toggle.off')}
             </button>
           </div>
-          <div className="flex items-center space-x-2 ml-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-lg font-semibold text-gray-800">{t('playback.transpose')}</span>
-            <button
-              onClick={() => setGlobalTranspose(prev => prev - 1)}
-              className="px-2 py-1 bg-gray-600 text-white rounded hover:bg-gray-700 text-sm font-bold"
-            >
-              &minus;
-            </button>
-            <span className={`w-8 text-center font-mono font-semibold ${globalTranspose !== 0 ? 'text-blue-700' : 'text-gray-600'}`}>
-              {globalTranspose > 0 ? `+${globalTranspose}` : globalTranspose}
-            </span>
-            <button
-              onClick={() => setGlobalTranspose(prev => prev + 1)}
-              className="px-2 py-1 bg-gray-600 text-white rounded hover:bg-gray-700 text-sm font-bold"
-            >
-              +
-            </button>
-            {globalTranspose !== 0 && (
+            <div className="flex items-center gap-2">
               <button
-                onClick={() => setGlobalTranspose(0)}
-                className="px-2 py-1 text-xs text-gray-500 hover:text-gray-800"
+                onClick={() => setGlobalTranspose(prev => prev - 1)}
+                className="px-2 py-1 bg-gray-600 text-white rounded hover:bg-gray-700 text-sm font-bold"
               >
-                {t('playback.transpose.reset')}
+                &minus;
               </button>
-            )}
+              <span className={`w-8 text-center font-mono font-semibold ${globalTranspose !== 0 ? 'text-blue-700' : 'text-gray-600'}`}>
+                {globalTranspose > 0 ? `+${globalTranspose}` : globalTranspose}
+              </span>
+              <button
+                onClick={() => setGlobalTranspose(prev => prev + 1)}
+                className="px-2 py-1 bg-gray-600 text-white rounded hover:bg-gray-700 text-sm font-bold"
+              >
+                +
+              </button>
+              {globalTranspose !== 0 && (
+                <button
+                  onClick={() => setGlobalTranspose(0)}
+                  className="px-2 py-1 text-xs text-gray-500 hover:text-gray-800"
+                >
+                  {t('playback.transpose.reset')}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -1437,67 +1443,26 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
         const piece = derivePiece(rawPiece);
         return (
         <div key={piece.id} className="mb-8">
-          <div className="border rounded-lg overflow-hidden">
-            <div 
-              className="flex justify-between items-center p-4 bg-gray-50 cursor-pointer hover:bg-gray-100"
-              onClick={() => togglePieceExpansion(piece.id)}
-            >
-              <div className="flex items-center space-x-4">
-                <h3 className="text-lg font-semibold">{t('piece.title', { id: piece.id })}</h3>
-                <div className="flex space-x-2 items-center">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      playPiece(piece);
-                    }}
-                    className={`px-3 py-1 rounded ${
-                      playingPieceId === piece.id
-                        ? 'bg-red-600 hover:bg-red-700'
-                        : 'bg-green-600 hover:bg-green-700'
-                    } text-white`}
-                  >
-                    {playingPieceId === piece.id ? t('piece.stop') : t('piece.play')}
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleCopyPiece(piece.id);
-                    }}
-                    className="px-3 py-1 bg-purple-600 text-white rounded hover:bg-purple-700"
-                  >
-                    {t('piece.copy')}
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deletePiece(piece.id);
-                    }}
-                    className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700"
-                  >
-                    {t('piece.delete')}
-                  </button>
-                </div>
-              </div>
-              <div className="flex items-center">
-                <span className="text-gray-500 mr-2">
-                  {expandedPieces.has(piece.id) ? t('piece.collapse') : t('piece.expand')}
-                </span>
-                <svg
-                  className={`w-5 h-5 transform transition-transform ${
-                    expandedPieces.has(piece.id) ? 'rotate-180' : ''
-                  }`}
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M19 9l-7 7-7-7"
-                  />
-                </svg>
-              </div>
+          <div className="border rounded-lg">
+            <div className="flex items-center gap-1 rounded-t-lg bg-gray-50 p-2 text-xs sm:gap-3 sm:p-4 sm:text-base">
+              <h3 className="flex-1 font-semibold sm:text-lg">{t('piece.title', { id: piece.id })}</h3>
+              <button
+                onClick={() => playPiece(piece)}
+                className={`shrink-0 px-2 py-2 rounded text-white ${
+                  playingPieceId === piece.id
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : 'bg-green-600 hover:bg-green-700'
+                }`}
+              >
+                {playingPieceId === piece.id ? t('piece.stop') : t('piece.play')}
+              </button>
+              <button
+                aria-expanded={expandedPieces.has(piece.id)}
+                onClick={() => togglePieceExpansion(piece.id)}
+                className="shrink-0 rounded border bg-white px-2 py-2 hover:bg-gray-100"
+              >
+                {expandedPieces.has(piece.id) ? t('piece.collapse') : t('piece.edit')}
+              </button>
             </div>
 
             {expandedPieces.has(piece.id) && (
@@ -1507,14 +1472,14 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
                     {piece.error}
                   </div>
                 )}
-                <form onSubmit={handleSubmit(piece.id)} className="flex flex-col md:flex-row gap-4 items-end">
+                <form onSubmit={handleSubmit(piece.id)} className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
                   <div>
                     <label className="block text-sm font-medium mb-1">{t('piece.notes.label')}</label>
                     <input
                       type="text"
                       value={piece.noteInput}
                       onChange={e => handleInputChange(piece.id, 'noteInput', e.target.value)}
-                      className={`border rounded px-2 py-1 w-96 ${piece.error ? 'border-red-500' : ''}`}
+                      className={`border rounded px-2 py-1 w-full min-w-0 ${piece.error ? 'border-red-500' : ''}`}
                     />
                   </div>
                   <div>
@@ -1523,7 +1488,7 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
                       type="text"
                       value={piece.lyricsInput}
                       onChange={e => handleInputChange(piece.id, 'lyricsInput', e.target.value)}
-                      className="border rounded px-2 py-1 w-96"
+                      className="border rounded px-2 py-1 w-full min-w-0"
                     />
                   </div>
                   <button
@@ -1533,13 +1498,21 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
                     {t('piece.update')}
                   </button>
                 </form>
+                <div className="flex flex-wrap gap-2">
+                  <button onClick={() => handleCopyPiece(piece.id)} className="rounded bg-purple-600 px-3 py-2 text-white hover:bg-purple-700">
+                    {t('piece.copy')}
+                  </button>
+                  <button onClick={() => deletePiece(piece.id)} className="rounded bg-red-600 px-3 py-2 text-white hover:bg-red-700">
+                    {t('piece.delete')}
+                  </button>
+                </div>
               </div>
             )}
           </div>
           {/* Music sheet always visible below the card */}
           <div 
             id={`notation-${piece.id}`} 
-            className="bg-white p-4 rounded-lg shadow-lg overflow-x-auto mt-2"
+            className="staff bg-white py-2 rounded-lg shadow-lg overflow-x-auto mt-2"
           />
         </div>
       )})}
@@ -1554,7 +1527,7 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
       {/* Transpose Modal */}
       {showTransposeModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-          <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full">
+          <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full max-h-screen overflow-y-auto">
             <h3 className="text-lg font-semibold mb-4">{t('modal.transpose.title')}</h3>
             <div className="space-y-4">
               <div>
@@ -1583,7 +1556,7 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
                   className="border rounded px-2 py-1 w-full"
                 />
               </div>
-              <div className="flex justify-end space-x-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 <button
                   onClick={() => setShowTransposeModal(false)}
                   className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
@@ -1605,7 +1578,7 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
       {/* Save Exercise Modal */}
       {showSaveModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-          <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full">
+          <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full max-h-screen overflow-y-auto">
             <h3 className="text-lg font-semibold mb-4">{t('modal.save.title')}</h3>
             <div className="space-y-4">
               <div>
@@ -1632,7 +1605,7 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
                 />
               </div>
               {cloudError && <p className="text-sm text-red-600">{cloudError}</p>}
-              <div className="flex justify-end space-x-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 <button
                   onClick={() => setShowSaveModal(false)}
                   disabled={cloudBusy}
@@ -1656,10 +1629,10 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
       {/* Delete Exercise Modal */}
       {showDeleteModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-          <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full">
+          <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full max-h-screen overflow-y-auto">
             <h3 className="text-lg font-semibold mb-4">{t('modal.delete.title')}</h3>
             <p className="mb-4">{t('modal.delete.confirm')}</p>
-            <div className="flex justify-end space-x-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <button
                 onClick={() => setShowDeleteModal(false)}
                 disabled={cloudBusy}

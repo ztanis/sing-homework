@@ -1,0 +1,4 @@
+interface:
+  display_name: "Run Sing Homework"
+  short_description: "Start or restart Sing Homework and open it locally"
+  default_prompt: "Use $local to open Sing Homework locally."

@@ -16,6 +16,8 @@ const STORAGE_KEY = 'locale';
 
 const translations: Record<Locale, Record<string, string>> = {
   en: {
+    'app.menu': 'Menu',
+    'piece.edit': 'Edit',
     'app.title': 'Sing Homework',
     'app.exercises': 'Exercises',
     'app.hideExercises': 'Hide Exercises',
@@ -138,6 +140,8 @@ const translations: Record<Locale, Record<string, string>> = {
     'error.audioNotReady': 'Audio is not ready yet. Please wait a moment and try again.',
   },
   uk: {
+    'app.menu': 'Меню',
+    'piece.edit': 'Редагувати',
     'app.title': 'Домашні завдання зі співу',
     'app.exercises': 'Вправи',
     'app.hideExercises': 'Сховати вправи',
