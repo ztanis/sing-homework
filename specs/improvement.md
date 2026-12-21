@@ -1,8 +1,48 @@
-# Sing Homework UI improvement plan
+# Sing Homework redesign
 
-**First priority** — Make it possible to open a warm-up, adjust playback and sing through the first piece on a phone without hunting for controls. Then make creating and editing an exercise safer.
+A singer opening homework should see what to sing, hear the starting pitch and repeat a phrase without navigating an editor. A teacher should be able to switch to Edit and work on that same phrase without losing their place.
 
-This review uses the existing 390 × 844 phone and 1280 × 800 desktop captures in `test-results` and the current React source. The checks below are proposed acceptance criteria. No live browser or assistive technology tests were run for this review.
+**Implemented app** · [Desktop practice](design/implemented/practice.png) · [Phone practice](design/implemented/mobile.png) · [Editor](design/implemented/edit.png)
+
+**Original concept** · [Desktop practice](design/practice.png) · [Phone practice](design/mobile.png) · [Desktop editor](design/edit.png) · [HTML prototype](design/index.html)
+
+## Practice
+
+![Practice view with a score, player and list of six pieces](design/practice.png)
+
+Open shared links and existing exercises in **Practice**. Give the numeric preset a readable display name such as “Five-note scale”. Keep the original pattern searchable in Exercises. The illustrated header uses sample English coaching text. In production, preserve the teacher’s instructions and language. Never replace them with generated guidance.
+
+Show one score at a time. The piece list gives singers a way to jump directly to a comfortable range. Selecting a piece stops the previous one and updates the score, lyrics and range together. Play starts the selected piece. Stop returns to its beginning. With Auto play on, advance through the list once and stop at the end. Show the current note and elapsed time during playback.
+
+### On a phone
+
+<img src="design/mobile.png" width="390" alt="Phone practice view with the score and all primary settings above the piece list">
+
+Keep Previous, Play and Next within thumb reach. Move the piece list below the player and put the less frequently used piano octave control in the phone menu under Playback. For longer pieces, wrap at bar lines where possible and follow the current measure during playback. Do not shrink lyrics to make a phrase fit.
+
+## Edit
+
+![Editor showing a live preview and the corresponding notes and lyrics](design/edit.png)
+
+Keep the same exercise, selected piece and score position when switching modes. Stop audio on entry. Replace the player with Notes, Lyrics and Preview. Keep Add, Copy and variant management here. Selecting the exercise title or instructions in Edit should expose labeled fields with a visible edit affordance. New Exercise opens this mode directly.
+
+Show **Save a copy** for presets and **Save changes** for owned exercises. Preserve unsaved edits when previewing in Practice. Before replacing a draft, offer Save, Discard and Cancel. Explain where the copy will be stored in the save dialog.
+
+## Find and share homework
+
+Exercises opens a searchable library with My exercises and Presets, plus New and Import. Show exercise name, piece count and range. If a search has no matches, offer Clear search. If an imported file fails, keep the current exercise open and explain what needs correcting. After saving, return to the same piece and offer Share.
+
+## Visual and interaction rules
+
+- Use warm off-white around a white score, dark ink for notation and violet for the primary action and selection. Pair selection color with a marker and accessible state. Keep the decorative waveform outside the score and hide it when space is tight.
+- Use the serif heading only for exercise names. Use system text for controls and teacher instructions. Allow titles to wrap. Reserve at least 44 × 44 CSS pixels for touch actions.
+- During audio loading, show “Preparing piano…” in place of Play. On failure, offer Retry and keep the sheet music usable. Announce playback errors and piece changes without announcing every note.
+
+## Scope and evidence
+
+The original concept images in this document show the standalone visual prototype. Open the HTML locally and switch between Practice and Edit. The score, times and controls are illustrative. Audio, editing, saving and sharing require implementation. Regenerate the images with `node specs/design/capture.cjs` using Playwright Chromium.
+
+The following backlog translates the original UI review into implementation checks. The review used existing phone and desktop captures and React source. The React implementation was checked in Chromium at 320, 390, 768 and 1360 CSS pixels in both languages. Playback sequencing tests use silent audio fixtures. Live account sync, audible piano quality and assistive technology checks remain open.
 
 ## P0 — Keep controls reachable on phones
 
@@ -10,7 +50,7 @@ In `mobile.png`, the preset name breaks across five lines beside its badge, Expo
 
 - In [App.tsx](../src/App.tsx), use 12–16 px outer gutters and 12 px card padding on phones. Retain the centered desktop column. Keep Exercises visible beside the app title and group account, language and file actions in a labeled menu.
 - In [MusicNotation.tsx](../src/components/MusicNotation.tsx), give the exercise title a full row. Put the badge and actions below it. Stack playback settings as label/control pairs, switching to columns when space permits. Keep the transpose value, minus, plus and reset together.
-- Give each piece a first row with its name, Play/Stop and Edit. Put Copy and Delete inside the expanded editor. Allow only the staff to scroll horizontally. Show a subtle edge cue when more music lies off screen.
+- Show the selected piece number and range above its staff. Keep Play/Stop below the staff and Edit in the mode switch. Put Copy and Delete in Edit. Allow only the staff to scroll horizontally. Show a subtle edge cue when more music lies off screen.
 
 **Done when** at 320, 390 and 768 px in English and Ukrainian, the page has no horizontal overflow, every control is fully visible or reachable through a labeled menu, and a long title cannot displace actions. Check clipping separately from document width because hidden overflow can mask failures.
 
@@ -18,14 +58,7 @@ In `mobile.png`, the preset name breaks across five lines beside its badge, Expo
 
 The phone's first screen ends after the description. Even on desktop, the empty exercise in `variant.png` puts the first piece near the bottom of the viewport. Save guidance, notation help and the empty variants panel all precede it.
 
-For an existing exercise, use this reading order.
-
-1. Exercise title, source and teacher instructions.
-2. Lyrics selection, speed and transpose. Put octave and autoplay in a clearly labeled playback settings disclosure on small screens.
-3. Piece number, Play/Stop, Edit and score.
-4. Additional pieces and Add Piece.
-
-Keep teacher instructions readable. Move notation help beside the Notes field and storage guidance into Save. Hide the empty variant panel during practice. Keep Add variant available in editing. Use a neutral surface for settings and reserve a strong accent for Play. Keep a text label for Stop so playback state is clear without color.
+Keep teacher instructions above the score. Put lyrics selection, speed and transpose below the player. Keep notation help beside Notes in Edit and storage guidance inside Save. Hide empty variant management during practice.
 
 **Done when** opening the README warm-up at 390 × 844 shows Play and the beginning of the staff without scrolling. A singer can select lipsroll, choose 0.75× and play without opening the editor. Verify that the current note remains visible through the last measure on a narrow screen.
 
@@ -43,7 +76,7 @@ The desktop capture shows “Variant active” on a blank exercise with no varia
 
 The piece header uses a clickable div with an Expand span. The Delete handler immediately filters out the piece, including the last one. Adding a piece then computes its ID from an empty list.
 
-- Use a native Edit button with `aria-expanded` and `aria-controls`. Give repeated actions names such as “Play piece 2”. Expose selected variants and on/off settings with `aria-pressed` or native controls. Restore visible focus on notation help.
+- Use native buttons for the mode switch with an accessible selected state. Give repeated actions names such as “Play piece 2”. Expose selected variants and on/off settings with `aria-pressed` or native controls. Restore visible focus on notation help.
 - Offer Undo after deletion, restoring position, notes and lyrics. When the last piece is removed, provide an empty Piece 1 with a valid ID.
 - Use a shared accessible dialog for Save, Copy, deletion confirmation where applicable and [sign-in](../src/components/AuthPanel.tsx). Give each a heading, move focus inside, contain Tab navigation, support Escape and return focus to the opener.
 

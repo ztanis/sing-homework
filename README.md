@@ -12,15 +12,15 @@ A student may remember the warm-up from a lesson but forget the starting pitch, 
 
 ## Try a warm-up
 
-1. Open **Exercises** and choose **1-2-3-4-5-4-3-2-1**.
-2. Under **Lyrics Variants**, choose **lipsroll** to practice the melody with a lip roll.
-3. Press **Play** on **Piece 1**. Listen once, then sing along. Try **0.75x** if you need more time between notes.
-4. Use **Transpose** to move the exercise up or down in semitones. To hear a lower piano reference while keeping the written notes unchanged, enable **Play one octave lower**.
-5. Turn on **Auto play next** to continue through the remaining pieces hands-free.
+1. Open **Exercises** and choose **Five-note scale** (1-2-3-4-5-4-3-2-1).
+2. In **Practice**, under **Sing with**, choose **Lip roll** to practice the melody with a lip roll.
+3. Press **Play** on **Piece 1**. Listen once, then sing along. Try **0.75×** if you need more time between notes.
+4. Use **Transpose** to move the exercise up or down in semitones. To hear a lower piano reference while keeping the written notes unchanged, choose **Piano → Octave lower**. On a phone, open the top menu to find **Piano**.
+5. Turn on **Auto play** to continue through the remaining pieces hands-free.
 
 ## Create an exercise
 
-An exercise contains one or more **pieces**. Each piece has a melody and optional lyrics. Choose **New Exercise**, expand the first piece, and enter these two lines in the corresponding fields.
+An exercise contains one or more **pieces**. Each piece has a melody and optional lyrics. Choose **Exercises → New Exercise** to open **Edit** and enter these two lines in the corresponding fields.
 
 **Notes**
 
@@ -36,18 +36,18 @@ Do Re Mi Fa | Sol Fa Mi Re | Do
 
 The score updates as you type. Each note gets one beat in 4/4 time. Separate notes with spaces and use `|` for a bar line. Match each note with one word or syllable.
 
-Use lowercase note names from `a` to `g`. You can add a sharp (`f#4`), a flat (`eb4`), or an octave number from 3 to 5. The default octave is 4, so `c` and `c4` sound the same.
+Use lowercase note names from `a` to `g`. You can add a sharp (`f#4`), a flat (`eb4`), or an octave number from 2 to 7. The default octave is 4, so `c` and `c4` sound the same.
 
-- Use **Copy** with a step of **+1** semitone and **3** copies to repeat the pattern in three successively higher keys.
-- Use **Add Piece** to write a different phrase. Add **Lyrics Variants** to practice the same melody with different sounds.
-- Choose **Save Exercise** to give the exercise a name and add practice instructions in the description. Saving a preset creates your own copy.
+- Use **Copy piece** with a step of **+1** semitone and **3** copies to repeat the pattern in three successively higher keys.
+- Use **＋ Add** under **Pieces** to write a different phrase. Use **Manage lyrics variants** to practice the same melody with different sounds.
+- Choose **Save** to give the exercise a name and add practice instructions in the description. Saving a preset creates your own copy.
 
 ## Save and share homework
 
 | Goal | How it works |
 | --- | --- |
-| Share a built-in exercise | Choose a preset, adjust the playback settings, and copy the browser address. The link opens the preset with those settings and the selected lyrics variant. |
-| Share a custom or edited exercise | Choose **Export** and send the JSON file to the student. They choose **Import** and select the file. The file contains the exercise, including notes, lyrics, variants, and description. Playback settings stay separate. |
+| Share a built-in exercise | Choose a preset, adjust the playback settings, and choose **Share → Copy practice link**. The link opens the preset with those settings and the selected lyrics variant. |
+| Share a custom or edited exercise | In Practice, choose **Share → Download exercise (.json)** and send the JSON file to the student. They choose **Exercises → Import** and select the file. The file contains the exercise, including notes, lyrics, variants, and description. Playback settings stay separate. |
 | Save without an account | Exercises labeled **In memory** use this browser's local storage. Export a backup before clearing browser data or switching devices. |
 | Use your library on another device | When cloud storage is configured, sign in with email and password and save to **Cloud**. Sign in with the same account on the other device. Cloud saves do not automatically appear in a student's library. |
 
@@ -55,7 +55,7 @@ Use lowercase note names from `a` to `g`. You can add a sharp (`f#4`), a flat (`
 
 - A modern browser with JavaScript, local storage, and Web Audio support. The interface is available in English and Ukrainian.
 - Speakers or headphones for piano playback. The browser needs internet access to load the piano samples from `tonejs.github.io`.
-- A wider screen is easier to use for editing. On a phone, some playback controls may require horizontal scrolling.
+- A wider screen is easier to use for editing. On a phone, the piece list appears below the player. Long scores wrap and scroll within the player.
 
 You can practice, edit, import, and export without an account or a microphone. The app plays a reference melody and does not record or grade your singing.
 
@@ -68,7 +68,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). Without Supabase, the app displays **Supabase env not set** and local practice is available.
+Open [http://localhost:5173](http://localhost:5173). Without Supabase, the app saves exercises in this browser.
 
 ### Optional cloud storage
 

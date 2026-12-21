@@ -1,1658 +1,816 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Factory, Annotation, BarlineType, Accidental } from 'vexflow';
-import * as Tone from 'tone';
-import { InformationCircleIcon } from '@heroicons/react/24/outline';
-import { useAuth } from '../auth/AuthContext';
-import { useI18n } from '../i18n';
-import { deleteUserExercise, fetchUserExercises, isUuid, upsertUserExercise } from '../lib/exercisesApi';
-import { formatSupabaseError } from '../lib/errors';
-import type { Exercise, Piece } from '../types/exercise';
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { BackwardIcon, ForwardIcon, PlayIcon, StopIcon } from '@heroicons/react/24/solid'
+import { MinusIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { useI18n } from '../i18n'
+import { blankPiece, content, download, normalize, presets, range, readPiece, transpose } from '../lib/music'
+import type { Exercise, Piece } from '../types/exercise'
+import { Score } from './Score'
+import { Modal } from './Modal'
+import { WorkspaceHeader, Banner, Wave } from './WorkspaceHeader'
+import { usePlayer } from './usePlayer'
+import { useExercises } from './useExercises'
 
-type DerivedPiece = Piece & {
-  notes: string[];
-  lyrics: string[]; // aligned to notes indices (incl. bars)
-  error?: string;
-};
+type Panel = 'library' | 'save' | 'details' | 'copy' | 'share' | 'delete' | 'help' | 'variants' | 'replace'
+const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+const slug = (e: Exercise) => e.id.replace(/^preset:/, '')
+const linked = (hash: URLSearchParams) => presets.find((e) => slug(e) === hash.get('exercise'))
+function settings(hash: URLSearchParams, exercise: Exercise) {
+  const variant = Number(hash.get('variant') ?? -1)
+  const shift = Number(hash.get('transpose'))
+  const speed = Number(hash.get('speed'))
+  return {
+    variant: exercise.variants?.[variant] !== undefined ? variant : -1,
+    shift: Number.isInteger(shift) && Math.abs(shift) <= 12 ? shift : 0,
+    speed: speeds.includes(speed) ? speed : 1,
+    auto: hash.get('autoPlay') === '1',
+    lower: hash.get('octaveLower') === '1',
+  }
+}
 
-export type MusicNotationHandle = {
-  toggleMenu: () => void;
-  createNewExercise: () => void;
-  importExercise: () => void;
-};
+function time(seconds: number) {
+  const n = Math.round(seconds)
+  return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0')
+}
 
-type MusicNotationProps = {
-  onMenuShownChange?: (shown: boolean) => void;
-};
+export default function MusicNotation() {
+  const { t, locale } = useI18n()
+  const library = useExercises()
+  const player = usePlayer()
+  const [initial] = useState(() => new URLSearchParams(location.hash.slice(1)))
+  const [exercise, setExercise] = useState<Exercise>(() => {
+    const stored = localStorage.getItem('currentExercise')
+    return linked(initial) ?? (stored ? normalize(JSON.parse(stored), t('app.newExercise')) : presets[0])
+  })
+  const [prefs, setPrefs] = useState(() => settings(initial, exercise))
+  const { speed, lower, auto, shift, variant } = prefs
+  const [editing, setEditing] = useState(() => !exercise.pieces[0].noteInput.trim())
+  const [index, setIndex] = useState(0)
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const [query, setQuery] = useState('')
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [step, setStep] = useState(0)
+  const [copies, setCopies] = useState(1)
+  const [newVariant, setNewVariant] = useState('')
+  const [remove, setRemove] = useState<Exercise>()
+  const [undo, setUndo] = useState<{ pieces: Piece[]; index: number }>()
+  const [message, setMessage] = useState('')
+  const [copied, setCopied] = useState(false)
+  const pending = useRef<() => void>()
+  const notesField = useRef<HTMLInputElement>(null)
+  const file = useRef<HTMLInputElement>(null)
+  const { pieces, variants } = exercise
+  const preset = presets.find((e) => e.id === exercise.id)
+  const original = preset ?? library.items.find((e) => e.id === exercise.id)
+  const dirty = useMemo(
+    () =>
+      original
+        ? content(original) !== content(exercise)
+        : pieces.length > 1 ||
+          !!(
+            pieces[0].noteInput ||
+            pieces[0].lyricsInput ||
+            variants ||
+            exercise.description ||
+            exercise.name !== t('app.newExercise')
+          ),
+    [original, exercise, pieces, variants, t]
+  )
+  const shareable = Boolean(preset && !dirty)
+  const displayName = (e: Exercise) =>
+    e.id === 'preset:1-2-3-4-5-4-3-2-1' && e.name === e.id.slice(7) ? t('scale') : e.name
+  const saveLabel = preset ? t('saveCopy') : original ? t('saveChanges') : t('modal.save.save')
+  const scores = useMemo(
+    () => pieces.map((p) => readPiece(p, editing ? 0 : shift, editing ? undefined : variants?.[variant])),
+    [pieces, editing, shift, variants, variant]
+  )
+  const piece = pieces[index]
+  const score = scores[index]
+  const playable = score.pitches.length > 0
+  const nextId = Math.max(...pieces.map((p) => p.id)) + 1
+  const close = () => {
+    setPanel(null)
+    pending.current = undefined
+    setMessage('')
+  }
+  const open = (next: Panel) => {
+    player.stop()
+    setMessage('')
+    setCopied(false)
+    setPanel(next)
+  }
+  function updatePrefs(patch: Partial<typeof prefs>) {
+    player.stop()
+    setPrefs({ ...prefs, ...patch })
+  }
+  // Keep the requested destination until the user saves, discards or cancels.
+  function replace(next: Exercise, edit = false, hash?: URLSearchParams) {
+    const apply = () => {
+      player.stop()
+      setExercise(next)
+      setPrefs(hash ? settings(hash, next) : { ...prefs, variant: -1 })
+      setIndex(0)
+      setEditing(edit)
+      setNewVariant('')
+      setUndo(undefined)
+      close()
+      requestAnimationFrame(() => {
+        window.scrollTo(0, 0)
+        if (edit) notesField.current?.focus()
+      })
+    }
+    if (dirty) {
+      pending.current = apply
+      open('replace')
+    } else apply()
+  }
 
-const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(function MusicNotation(
-  { onMenuShownChange }: MusicNotationProps,
-  ref,
-) {
-  const { t } = useI18n();
-  const { user } = useAuth();
-  const [cloudBusy, setCloudBusy] = useState(false);
-  const [cloudError, setCloudError] = useState<string | null>(null);
-  const presetModules = import.meta.glob('../exercises/presets/*.json', { eager: true }) as Record<
-    string,
-    { default: any }
-  >;
+  useEffect(() => {
+    localStorage.setItem('currentExercise', JSON.stringify(exercise))
+  }, [exercise])
+  useEffect(() => {
+    const params = new URLSearchParams()
+    if (shareable) {
+      params.set('exercise', slug(exercise))
+      if (variant >= 0) params.set('variant', String(variant))
+      if (speed !== 1) params.set('speed', String(speed))
+      if (shift) params.set('transpose', String(shift))
+      if (auto) params.set('autoPlay', '1')
+      if (lower) params.set('octaveLower', '1')
+    }
+    const hash = shareable ? '#' + params.toString() : ''
+    if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash)
+  }, [exercise, shareable, variant, speed, shift, auto, lower, panel])
+  useEffect(() => {
+    function navigate() {
+      const hash = new URLSearchParams(location.hash.slice(1))
+      const next = linked(hash)
+      if (next) replace(next, false, hash)
+    }
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  })
 
-  const normalizeDescription = (raw: unknown): string | undefined => {
-    if (typeof raw === 'string') return raw;
-    if (Array.isArray(raw) && raw.every((s) => typeof s === 'string')) return raw.join('\n');
-    return undefined;
-  };
+  useEffect(() => {
+    // Follow auto play inside the list without scrolling the player off the page.
+    const current = document.querySelector<HTMLElement>('.sequence [aria-current=true]')
+    const list = current?.parentElement
+    if (!current || !list) return
+    const top = current.offsetTop
+    if (top < list.scrollTop || top + current.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTop = top - list.clientHeight / 2
+    }
+  }, [index])
 
-  const normalizeVariants = (raw: unknown): string[] | undefined => {
-    if (!Array.isArray(raw)) return undefined;
-    const result = raw.filter((s): s is string => typeof s === 'string');
-    return result.length > 0 ? result : undefined;
-  };
-
-  const presetExercises: Exercise[] = Object.entries(presetModules)
-    .map(([path, mod]) => {
-      const raw = mod?.default ?? mod;
-      const name = typeof raw?.name === 'string' ? raw.name : undefined;
-      const description = normalizeDescription(raw?.description);
-      const variants = normalizeVariants(raw?.variants);
-      const piecesRaw = Array.isArray(raw?.pieces) ? raw.pieces : [];
-      if (!name || piecesRaw.length === 0) return null;
-
-      const idFromFile = path.split('/').pop()?.replace(/\.json$/i, '') || name;
-      const pieces: Piece[] = piecesRaw.map((p: any, idx: number) => {
-        const noteInput =
-          typeof p?.noteInput === 'string'
-            ? p.noteInput
-            : Array.isArray(p?.notes)
-              ? p.notes.map((t: any) => (typeof t === 'string' ? normalizeNoteToken(t) : '')).filter(Boolean).join(' ')
-              : '';
-
-        const lyricsInput =
-          typeof p?.lyricsInput === 'string'
-            ? p.lyricsInput
-            : Array.isArray(p?.lyrics)
-              ? p.lyrics.map((t: any) => (typeof t === 'string' ? t : '')).filter(Boolean).join(' ')
-              : '';
-
-        return {
-          id: idx + 1,
-          noteInput,
-          lyricsInput,
-        };
-      });
-
-      return {
-        id: `preset:${idFromFile}`,
-        name,
-        description,
-        variants,
-        pieces,
-        createdAt: 0,
-        source: 'preset' as const,
-      };
+  function select(i: number) {
+    player.stop()
+    setIndex(i)
+    if (window.innerWidth <= 900) document.querySelector('.workspace')?.scrollIntoView()
+  }
+  function changePieces(updated: Piece[], i = index) {
+    player.stop()
+    setExercise({ ...exercise, pieces: updated })
+    setIndex(i)
+    setUndo(undefined)
+  }
+  function input(patch: Partial<Piece>) {
+    changePieces(pieces.map((p, i) => (i === index ? { ...p, ...patch } : p)))
+  }
+  function copy() {
+    const added = Array.from({ length: copies }, (_, i) => ({
+      ...piece,
+      id: nextId + i,
+      noteInput: score.notes.map((n) => transpose(n, step * (i + 1))).join(' '),
+    }))
+    if (added.some((p) => readPiece(p).invalid >= 0)) {
+      setMessage(t('outside'))
+      return
+    }
+    const updated = [...pieces]
+    updated.splice(index + 1, 0, ...added)
+    changePieces(updated, index + 1)
+    close()
+  }
+  function details(action: 'save' | 'details') {
+    setName(displayName(exercise))
+    setDescription(exercise.description ?? '')
+    open(action)
+  }
+  async function save() {
+    if (!name.trim()) return
+    const draft = { ...exercise, name: name.trim(), description: description.trim() || undefined }
+    if (panel === 'details') {
+      setExercise({ ...draft, name: draft.name === displayName(exercise) ? exercise.name : draft.name })
+      close()
+      return
+    }
+    const fresh = preset || (!library.user && exercise.source === 'cloud')
+    const result = await library.change({
+      ...draft,
+      id: fresh ? Date.now().toString() : exercise.id,
+      createdAt: fresh ? Date.now() : exercise.createdAt,
+      source: fresh ? 'memory' : exercise.source,
     })
-    .filter(Boolean) as Exercise[];
-
-  const exerciseSlug = (ex: Exercise) => ex.id.replace(/^preset:/, '');
-
-  const parseHash = () => {
-    const hash = window.location.hash.replace(/^#/, '');
-    if (!hash) return null;
-    const params = new URLSearchParams(hash);
-    return {
-      slug: params.get('exercise'),
-      variant: params.get('variant'),
-      speed: params.get('speed'),
-      transpose: params.get('transpose'),
-      autoPlay: params.get('autoPlay'),
-      octaveLower: params.get('octaveLower'),
-    };
-  };
-
-  const [exercises, setExercises] = useState<Exercise[]>(() => {
-    const saved = localStorage.getItem('exercises');
-    const parsed = saved ? JSON.parse(saved) : [];
-    if (!Array.isArray(parsed)) return [];
-    return parsed.map((e: any) => ({
-      ...e,
-      source: e?.source === 'preset' ? 'preset' : e?.source === 'cloud' ? 'cloud' : 'memory',
-    }));
-  });
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function syncExercises() {
-      if (!user) {
-        const saved = localStorage.getItem('exercises');
-        const parsed = saved ? JSON.parse(saved) : [];
-        if (!cancelled) {
-          setExercises(
-            Array.isArray(parsed)
-              ? parsed.map((e: any) => ({
-                  ...e,
-                  source: e?.source === 'preset' ? 'preset' : e?.source === 'cloud' ? 'cloud' : 'memory',
-                }))
-              : [],
-          );
-          setCloudError(null);
-        }
-        return;
-      }
-
-      try {
-        setCloudBusy(true);
-        setCloudError(null);
-        const cloud = await fetchUserExercises();
-        if (!cancelled) setExercises(cloud);
-      } catch (err) {
-        if (!cancelled) {
-          setCloudError(formatSupabaseError(err));
-        }
-      } finally {
-        if (!cancelled) setCloudBusy(false);
-      }
-    }
-
-    void syncExercises();
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id]);
-  const [currentExercise, setCurrentExercise] = useState<Exercise>(() => {
-    const hashInfo = parseHash();
-    if (hashInfo?.slug) {
-      const match = presetExercises.find(e => exerciseSlug(e) === hashInfo.slug);
-      if (match) return match;
-    }
-
-    const saved = localStorage.getItem('currentExercise');
-    if (saved) return JSON.parse(saved);
-
-    if (presetExercises.length > 0) {
-      const firstPreset = [...presetExercises].sort((a, b) => a.name.localeCompare(b.name))[0]!;
-      return firstPreset;
-    }
-
-    return {
-      id: Date.now().toString(),
-      name: t('app.newExercise'),
-      description: undefined,
-      pieces: [{
-        id: 1,
-        noteInput: 'c d e f | g a b c5',
-        lyricsInput: 'Do Re Mi Fa | Sol La Ti Do',
-      }],
-      createdAt: Date.now(),
-      source: 'memory'
-    };
-  });
-  const [showMenu, setShowMenu] = useState(false);
-  const [showTransposeModal, setShowTransposeModal] = useState(false);
-  const [showSaveModal, setShowSaveModal] = useState(false);
-  const [exerciseName, setExerciseName] = useState('');
-  const [exerciseDescription, setExerciseDescription] = useState('');
-  const [selectedPieceId, setSelectedPieceId] = useState<number | null>(null);
-  const [transposeSemitones, setTransposeSemitones] = useState(0);
-  const [transposeCopies, setTransposeCopies] = useState(1);
-  const [expandedPieces, setExpandedPieces] = useState<Set<number>>(() => {
-    const pieces = currentExercise.pieces;
-    return new Set(pieces.length > 0 ? [pieces[pieces.length - 1].id] : []);
-  });
-  const [showHelp, setShowHelp] = useState(false);
-  const [showFullDescription, setShowFullDescription] = useState(false);
-  const [activeVariant, setActiveVariant] = useState<number | null>(() => {
-    const hashInfo = parseHash();
-    if (hashInfo?.variant !== null && hashInfo?.variant !== undefined) {
-      const idx = parseInt(hashInfo.variant, 10);
-      if (!isNaN(idx) && idx >= 0) return idx;
-    }
-    return null;
-  });
-  const [newVariantInput, setNewVariantInput] = useState('');
-  const [showAddVariant, setShowAddVariant] = useState(false);
-  const [playingPieceId, setPlayingPieceId] = useState<number | null>(null);
-  const [playbackSpeed, setPlaybackSpeed] = useState(() => {
-    const hashInfo = parseHash();
-    if (hashInfo?.speed) {
-      const v = parseFloat(hashInfo.speed);
-      if (!isNaN(v) && v > 0) return v;
-    }
-    return 1;
-  });
-  const [isAudioReady, setIsAudioReady] = useState(false);
-  const [autoPlayNext, setAutoPlayNext] = useState(() => {
-    const hashInfo = parseHash();
-    return hashInfo?.autoPlay === '1';
-  });
-  const [playOneOctaveLower, setPlayOneOctaveLower] = useState(() => {
-    const hashInfo = parseHash();
-    return hashInfo?.octaveLower === '1';
-  });
-  const [globalTranspose, setGlobalTranspose] = useState(() => {
-    const hashInfo = parseHash();
-    if (hashInfo?.transpose) {
-      const v = parseInt(hashInfo.transpose, 10);
-      if (!isNaN(v)) return v;
-    }
-    return 0;
-  });
-  const samplerRef = useRef<Tone.Sampler | null>(null);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [exerciseToDelete, setExerciseToDelete] = useState<string | null>(null);
-  const importInputRef = useRef<HTMLInputElement | null>(null);
-
-  const setShowMenuWithNotify = (next: boolean) => {
-    setShowMenu(next);
-    onMenuShownChange?.(next);
-  };
-
-  const toggleMenu = () => {
-    setShowMenu(prev => {
-      const next = !prev;
-      onMenuShownChange?.(next);
-      return next;
-    });
-  };
-
-  function validateNote(note: string): boolean {
-    if (note === '|') return true;
-    // Allow 'b' as a note name, but not as a flat modifier
-    const noteRegex = /^[a-g](b(?![a-g])|#)?[3-5]?$/;
-    return noteRegex.test(note);
+    if (!result) return
+    if (pending.current) return pending.current()
+    setExercise(result)
+    setEditing(false)
+    setUndo(undefined)
+    close()
+    setMessage(t('saved'))
   }
-
-  function parseNotes(input: string): { notes: string[], error?: string } {
-    const noteList = input.trim().split(/\s+/);
-    
-    // Check for empty input
-    if (noteList.length === 0 || (noteList.length === 1 && noteList[0] === '')) {
-      return { notes: [], error: t('error.notes.empty') };
-    }
-
-    // Validate each note and add default octave if needed
-    const processedNotes = noteList.map(note => {
-      if (note === '|') return note;
-      if (!validateNote(note)) {
-        return note; // Return invalid note as is, it will be caught by validation
-      }
-      // Add default octave 4 if not specified
-      return note.match(/[3-5]$/) ? note : `${note}4`;
-    });
-
-    // Validate each note
-    for (let i = 0; i < processedNotes.length; i++) {
-      const note = processedNotes[i];
-      if (note !== '|' && !validateNote(note)) {
-        return { 
-          notes: [], 
-          error: t('error.notes.invalidAt', { pos: i + 1, note })
-        };
-      }
-    }
-
-    return { notes: processedNotes };
-  }
-
-  function normalizeNoteToken(token: string): string {
-    if (token === '|') return token;
-    const slashMatch = token.match(/^([a-g](?:b(?![a-g])|#)?)[/ ]([3-5])$/i);
-    if (slashMatch) return `${slashMatch[1].toLowerCase()}${slashMatch[2]}`;
-    return token.toLowerCase();
-  }
-
-  function parseLyricsTokens(input: string): string[] {
-    const trimmed = input.trim();
-    if (!trimmed) return [];
-    return trimmed.split(/\s+/);
-  }
-
-  function derivePiece(piece: Piece): DerivedPiece {
-    const { notes: rawNotes, error } = parseNotes(piece.noteInput);
-    const notes = globalTranspose !== 0
-      ? rawNotes.map(n => transposeNote(n, globalTranspose))
-      : rawNotes;
-    const effectiveLyrics = activeVariant !== null && currentExercise.variants?.[activeVariant] !== undefined
-      ? currentExercise.variants[activeVariant]
-      : piece.lyricsInput;
-    const lyricTokens = parseLyricsTokens(effectiveLyrics);
-
-    // Align lyrics to note indices (including bars). This lets rendering simply use lyrics[i].
-    const alignedLyrics: string[] = new Array(notes.length);
-    let lyricIdx = 0;
-
-    for (let i = 0; i < notes.length; i++) {
-      const note = notes[i];
-      if (note === '|') {
-        alignedLyrics[i] = '|';
-        if (lyricTokens[lyricIdx] === '|') lyricIdx++;
-        continue;
-      }
-
-      while (lyricTokens[lyricIdx] === '|') lyricIdx++;
-      alignedLyrics[i] = lyricTokens[lyricIdx] ?? '';
-      lyricIdx++;
-    }
-
-    return { ...piece, notes, lyrics: alignedLyrics, error };
-  }
-
-  function ensureExerciseShape(e: any): Exercise {
-    const name = typeof e?.name === 'string' ? e.name : t('app.newExercise');
-    const description = normalizeDescription(e?.description);
-    const variants = normalizeVariants(e?.variants);
-    const id = typeof e?.id === 'string' ? e.id : Date.now().toString();
-    const createdAt = typeof e?.createdAt === 'number' ? e.createdAt : Date.now();
-    const source = e?.source === 'preset' ? 'preset' : e?.source === 'cloud' ? 'cloud' : 'memory';
-    const piecesRaw = Array.isArray(e?.pieces) ? e.pieces : [];
-
-    const pieces: Piece[] = piecesRaw.map((p: any, idx: number) => {
-      const noteInput =
-        typeof p?.noteInput === 'string'
-          ? p.noteInput
-          : Array.isArray(p?.notes)
-            ? p.notes.map((t: any) => (typeof t === 'string' ? normalizeNoteToken(t) : '')).filter(Boolean).join(' ')
-            : '';
-
-      const lyricsInput =
-        typeof p?.lyricsInput === 'string'
-          ? p.lyricsInput
-          : Array.isArray(p?.lyrics)
-            ? p.lyrics.map((t: any) => (typeof t === 'string' ? t : '')).filter(Boolean).join(' ')
-            : '';
-
-      return {
-        id: typeof p?.id === 'number' ? p.id : idx + 1,
-        noteInput,
-        lyricsInput,
-      };
-    });
-
-    return { id, name, description, variants, pieces, createdAt, source };
-  }
-
-  const importExerciseFromJson = (json: unknown) => {
-    if (!json || typeof json !== 'object') throw new Error('Invalid JSON: expected an object');
-
-    const obj = json as any;
-    const name = typeof obj.name === 'string' ? obj.name : undefined;
-    const description = normalizeDescription(obj.description);
-    const variants = normalizeVariants(obj.variants);
-    const piecesRaw = Array.isArray(obj.pieces) ? obj.pieces : undefined;
-
-    if (!name) throw new Error('Invalid JSON: missing "name" (string)');
-    if (!piecesRaw || piecesRaw.length === 0) throw new Error('Invalid JSON: missing "pieces" (non-empty array)');
-
-    const pieces: Piece[] = piecesRaw.map((p: any, idx: number) => {
-      const noteInput =
-        typeof p?.noteInput === 'string'
-          ? p.noteInput
-          : Array.isArray(p?.notes)
-            ? p.notes.map((t: any) => (typeof t === 'string' ? normalizeNoteToken(t) : '')).filter(Boolean).join(' ')
-            : '';
-
-      const lyricsInput =
-        typeof p?.lyricsInput === 'string'
-          ? p.lyricsInput
-          : Array.isArray(p?.lyrics)
-            ? p.lyrics.map((t: any) => (typeof t === 'string' ? t : '')).filter(Boolean).join(' ')
-            : '';
-
-      return {
-        id: idx + 1,
-        noteInput,
-        lyricsInput,
-      };
-    });
-
-    setCurrentExercise({
-      id: Date.now().toString(),
-      name,
-      description,
-      variants,
-      pieces,
-      createdAt: Date.now(),
-    });
-  };
-
-  const onImportClick = () => {
-    importInputRef.current?.click();
-  };
-
-  const onImportFilePicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
+  async function importFile(selected: File) {
     try {
-      const text = await file.text();
-      importExerciseFromJson(JSON.parse(text));
-    } catch (err: any) {
-      alert(err?.message || t('error.jsonLoad'));
-    }
-  };
-
-  const exportExerciseToJson = () => {
-    const exportPayload = {
-      name: currentExercise.name,
-      description: currentExercise.description,
-      variants: currentExercise.variants,
-      pieces: currentExercise.pieces.map((p) => ({
-        noteInput: p.noteInput,
-        lyricsInput: p.lyricsInput,
-      })),
-    };
-
-    const safeName = (currentExercise.name || 'exercise')
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 60) || 'exercise';
-
-    const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${safeName}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  };
-
-  useEffect(() => {
-    localStorage.setItem('exercises', JSON.stringify(exercises));
-  }, [exercises]);
-
-  useEffect(() => {
-    localStorage.setItem('currentExercise', JSON.stringify(currentExercise));
-  }, [currentExercise]);
-
-  useEffect(() => {
-    // Normalize any older saved format (notes/lyrics present) into input-only shape.
-    // This also ensures currentExercise always has a safe structure.
-    setCurrentExercise(prev => ensureExerciseShape(prev));
-    setExercises(prev => prev.map(ensureExerciseShape));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    const isPreset = currentExercise.source === 'preset' || currentExercise.id.startsWith('preset:');
-    if (!isPreset) {
-      if (window.location.hash) {
-        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      const raw = JSON.parse(await selected.text())
+      if (
+        typeof raw?.name !== 'string' ||
+        !raw.name.trim() ||
+        !Array.isArray(raw.pieces) ||
+        !raw.pieces.length ||
+        raw.pieces.some(
+          (p: Piece & { notes?: unknown }) => typeof p?.noteInput !== 'string' && !Array.isArray(p?.notes)
+        )
+      ) {
+        throw new Error()
       }
-      return;
-    }
-    const params = new URLSearchParams();
-    params.set('exercise', exerciseSlug(currentExercise));
-    if (activeVariant !== null) params.set('variant', String(activeVariant));
-    if (playbackSpeed !== 1) params.set('speed', String(playbackSpeed));
-    if (globalTranspose !== 0) params.set('transpose', String(globalTranspose));
-    if (autoPlayNext) params.set('autoPlay', '1');
-    if (playOneOctaveLower) params.set('octaveLower', '1');
-    const newHash = `#${params.toString()}`;
-    if (window.location.hash !== newHash) {
-      window.history.replaceState(null, '', newHash);
-    }
-  }, [currentExercise.id, currentExercise.source, activeVariant, playbackSpeed, globalTranspose, autoPlayNext, playOneOctaveLower]);
-
-  useEffect(() => {
-    const onHashChange = () => {
-      const hashInfo = parseHash();
-      if (!hashInfo?.slug) return;
-
-      const match = presetExercises.find(e => exerciseSlug(e) === hashInfo.slug);
-      if (!match) return;
-
-      setCurrentExercise(prev => {
-        if (prev.id === match.id) return prev;
-        return { ...match };
-      });
-
-      if (hashInfo.variant !== null) {
-        const idx = parseInt(hashInfo.variant, 10);
-        if (!isNaN(idx) && match.variants && idx >= 0 && idx < match.variants.length) {
-          setActiveVariant(idx);
-        } else {
-          setActiveVariant(null);
-        }
-      } else {
-        setActiveVariant(null);
-      }
-
-      if (hashInfo.speed) {
-        const v = parseFloat(hashInfo.speed);
-        if (!isNaN(v) && v > 0) setPlaybackSpeed(v);
-      } else {
-        setPlaybackSpeed(1);
-      }
-      if (hashInfo.transpose) {
-        const v = parseInt(hashInfo.transpose, 10);
-        if (!isNaN(v)) setGlobalTranspose(v);
-      } else {
-        setGlobalTranspose(0);
-      }
-      setAutoPlayNext(hashInfo.autoPlay === '1');
-      setPlayOneOctaveLower(hashInfo.octaveLower === '1');
-    };
-
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
-
-  useEffect(() => {
-    // Clear all notation containers
-    currentExercise.pieces.forEach(piece => {
-      const container = document.getElementById(`notation-${piece.id}`);
-      if (container) container.innerHTML = '';
-    });
-
-    currentExercise.pieces.forEach((rawPiece) => {
-      const piece = derivePiece(rawPiece);
-      if (piece.error) return;
-
-      const container = document.getElementById(`notation-${piece.id}`);
-      if (!container) return;
-
-      const factory = new Factory({
-        renderer: {
-          elementId: container.id,
-          width: 800,
-          height: 200, // Initial height, will be adjusted
-        },
-      });
-
-      // Split notes and lyrics into measures
-      const measures: { notes: string[], lyrics: string[] }[] = [];
-      let currentMeasure = { notes: [] as string[], lyrics: [] as string[] };
-      
-      piece.notes.forEach((note, i) => {
-        if (note === '|') {
-          if (currentMeasure.notes.length > 0) {
-            measures.push(currentMeasure);
-            currentMeasure = { notes: [], lyrics: [] };
-          }
-        } else {
-          currentMeasure.notes.push(note);
-          const lyric = piece.lyrics[i];
-          if (lyric && lyric !== '|') currentMeasure.lyrics.push(lyric);
-        }
-      });
-      if (currentMeasure.notes.length > 0) {
-        measures.push(currentMeasure);
-      }
-
-      // Calculate required height and adjust container and canvas
-      const measuresPerRow = 2;
-      const rows = Math.ceil(measures.length / measuresPerRow);
-      const totalHeight = rows * 220; // 200 height + 20 padding per row
-      const measureWidth = 400;
-      const gap = 10;
-      const scoreWidth = gap + Math.min(measures.length, measuresPerRow) * (measureWidth + gap);
-      factory.getContext().resize(scoreWidth, totalHeight);
-
-      // Create staves for each measure
-      measures.forEach((measure, index) => {
-        // Calculate x and y positions based on measure index
-        const row = Math.floor(index / measuresPerRow);
-        const col = index % measuresPerRow;
-        const x = gap + col * (measureWidth + gap);
-        const y = 40 + row * 220; // 200 height + 20 padding between rows
-        const stave = factory.Stave({ x, y, width: measureWidth });
-        
-        // Add clef only to first measure
-        if (index === 0) {
-          stave.addClef('treble').addTimeSignature('4/4');
-        }
-        
-        stave.setContext(factory.getContext()).draw();
-
-        try {
-          // Create the notes for this measure
-          const staveNotes = measure.notes
-            .filter(note => note !== '|')
-            .map((note) => {
-              console.log(note);
-              const { note: vexNote, octave } = noteToVexFlowFormat(note);
-              console.log(vexNote, octave);
-              const staveNote = factory.StaveNote({ 
-                keys: [`${vexNote}/${octave}`], 
-                duration: 'q' 
-              });
-
-              // Add accidental if needed
-              const accidental = note.includes('#') ? '#' : (note.includes('b') && note !== 'b') ? 'b' : '';
-              if (accidental) {
-                staveNote.addModifier(new Accidental(accidental), 0);
-              }
-              
-              return staveNote;
-            });
-
-          // Add rests if needed to complete the measure (4/4 time)
-          while (staveNotes.length < 4) {
-            staveNotes.push(factory.StaveNote({ 
-              keys: ['b/4'], 
-              duration: 'q' 
-            }).setStyle({ fillStyle: 'transparent' }));
-          }
-
-          // Add lyrics as annotations
-          staveNotes.forEach((note, i) => {
-            if (measure.lyrics[i]) {
-              const annotation = factory.Annotation({ 
-                text: measure.lyrics[i], 
-                font: { family: 'Arial', size: 14, weight: '' }, 
-                vJustify: Annotation.VerticalJustify.BOTTOM 
-              });
-              note.addModifier(annotation, 0);
-            }
-          });
-
-          const voice = factory.Voice({ time: '4/4' });
-          voice.addTickables(staveNotes);
-          factory.Formatter().joinVoices([voice]).format([voice], 400);
-          voice.draw(factory.getContext(), stave);
-
-          // Add barline at the end of each measure except the last one
-          if (index < measures.length - 1) {
-            stave.setEndBarType(BarlineType.SINGLE);
-            stave.draw();
-          }
-        } catch (error: any) {
-          console.error('Error rendering notes:', error);
-          // Display error message on the canvas
-          const context = factory.getContext();
-          context.setFont('Arial', 14);
-          context.fillText(
-            t('error.render', { message: error.message || t('error.render.fallback') }),
-            x,
-            y + 50,
-          );
-        }
-      });
-    });
-  }, [currentExercise, activeVariant, globalTranspose]);
-
-  // Initialize Tone.js sampler
-  useEffect(() => {
-    const initAudio = async () => {
-      // Create a new sampler
-      const sampler = new Tone.Sampler({
-        urls: {
-          "C4": "C4.mp3",
-          "D#4": "Ds4.mp3",
-          "F#4": "Fs4.mp3",
-          "A4": "A4.mp3",
-        },
-        release: 1,
-        baseUrl: "https://tonejs.github.io/audio/salamander/",
-      }).toDestination();
-
-      // Wait for the samples to load
-      await Tone.loaded();
-      samplerRef.current = sampler;
-      setIsAudioReady(true);
-    };
-
-    initAudio();
-
-    // Cleanup
-    return () => {
-      if (samplerRef.current) {
-        samplerRef.current.dispose();
-      }
-    };
-  }, []);
-
-  const handleSubmit = (pieceId: number) => (e: React.FormEvent) => {
-    e.preventDefault();
-    // Notes/lyrics are derived automatically from inputs, so submitting just clears any prior error-like UI state.
-    // Keeping the button for UX parity (explicit "Update"), but the app works without needing it.
-    setCurrentExercise(prev => ({
-      ...prev,
-      pieces: prev.pieces.map(p => (p.id === pieceId ? { ...p } : p)),
-    }));
-  };
-
-  const handleInputChange = (pieceId: number, field: 'noteInput' | 'lyricsInput', value: string) => {
-    setCurrentExercise({
-      ...currentExercise,
-      pieces: currentExercise.pieces.map(p => 
-        p.id === pieceId 
-          ? { ...p, [field]: value, error: undefined }
-          : p
+      replace(
+        normalize(
+          {
+            ...raw,
+            id: String(Date.now()),
+            source: 'memory',
+            createdAt: Date.now(),
+            pieces: raw.pieces.map((p: Piece, i: number) => ({ ...p, id: i + 1 })),
+          },
+          ''
+        )
       )
-    });
-  };
-
-  const addPiece = () => {
-    const newId = Math.max(...currentExercise.pieces.map(p => p.id)) + 1;
-    setCurrentExercise({
-      ...currentExercise,
-      pieces: [...currentExercise.pieces, {
-        id: newId,
-        noteInput: '',
-        lyricsInput: '',
-      }]
-    });
-    setExpandedPieces(new Set([newId]));
-  };
-
-  const saveExercise = () => {
-    setExerciseName(currentExercise.name);
-    setExerciseDescription(currentExercise.description || '');
-    setShowSaveModal(true);
-  };
-
-  const confirmSaveExercise = async () => {
-    if (!exerciseName.trim()) return;
-
-    const savingFromPreset = currentExercise.source === 'preset' || currentExercise.id.startsWith('preset:');
-    const nextId = savingFromPreset ? Date.now().toString() : (currentExercise.id || Date.now().toString());
-    const draft: Exercise = {
-      ...currentExercise,
-      name: exerciseName.trim(),
-      description: exerciseDescription.trim() || undefined,
-      id: nextId,
-      createdAt: savingFromPreset ? Date.now() : (currentExercise.createdAt || Date.now()),
-      source: user && !savingFromPreset && isUuid(nextId) && currentExercise.source === 'cloud'
-        ? 'cloud'
-        : 'memory',
-    };
-
-    if (user) {
-      try {
-        setCloudBusy(true);
-        setCloudError(null);
-        const saved = await upsertUserExercise(user.id, draft);
-        setExercises(prev => {
-          const filtered = prev.filter(e => e.id !== draft.id && e.id !== saved.id);
-          return [...filtered, saved].sort((a, b) => b.createdAt - a.createdAt);
-        });
-        setCurrentExercise(saved);
-        setShowSaveModal(false);
-      } catch (err) {
-        setCloudError(formatSupabaseError(err));
-      } finally {
-        setCloudBusy(false);
-      }
-      return;
+    } catch {
+      setMessage(t('badFile'))
     }
-
-    setExercises(prev => {
-      const filtered = prev.filter(e => e.id !== draft.id);
-      return [...filtered, draft].sort((a, b) => b.createdAt - a.createdAt);
-    });
-    setCurrentExercise(draft);
-    setShowSaveModal(false);
-  };
-
-  const loadExercise = (exercise: Exercise) => {
-    setCurrentExercise({
-      ...exercise,
-      source: exercise.source === 'preset' ? 'preset' : exercise.source === 'cloud' ? 'cloud' : 'memory',
-    });
-    setActiveVariant(null);
-    setShowMenuWithNotify(false);
-  };
-
-  const deleteExercise = (id: string) => {
-    setExerciseToDelete(id);
-    setShowDeleteModal(true);
-  };
-
-  const confirmDeleteExercise = async () => {
-    if (!exerciseToDelete) return;
-
-    try {
-      if (user && isUuid(exerciseToDelete)) {
-        setCloudBusy(true);
-        setCloudError(null);
-        await deleteUserExercise(exerciseToDelete);
-      }
-
-      setExercises(prev => prev.filter(e => e.id !== exerciseToDelete));
-      if (currentExercise.id === exerciseToDelete) {
-        setCurrentExercise({
-          id: Date.now().toString(),
-          name: t('app.newExercise'),
-          description: undefined,
-          pieces: [{
-            id: 1,
-            noteInput: '',
-            lyricsInput: '',
-          }],
-          createdAt: Date.now(),
-          source: 'memory',
-        });
-      }
-      setShowDeleteModal(false);
-      setExerciseToDelete(null);
-    } catch (err) {
-      setCloudError(formatSupabaseError(err));
-    } finally {
-      setCloudBusy(false);
-    }
-  };
-
-  const createNewExercise = () => {
-    if (currentExercise.pieces.some(p => p.noteInput || p.lyricsInput)) {
-      if (!confirm(t('confirm.newExercise'))) {
-        return;
-      }
-    }
-    setCurrentExercise({
-      id: Date.now().toString(),
-      name: t('app.newExercise'),
-      description: undefined,
-      pieces: [{
-        id: 1,
-        noteInput: '',
-        lyricsInput: '',
-      }],
-      createdAt: Date.now()
-    });
-  };
-
-  useImperativeHandle(ref, () => ({
-    toggleMenu,
-    createNewExercise,
-    importExercise: onImportClick,
-  }));
-
-  const transposeNote = (note: string, semitones: number): string => {
-    if (note === '|') return note;
-    
-    const noteMap = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
-    // Extract note name and octave
-    const match = note.match(/^([a-g](?:b(?![a-g])|#)?)([3-5])?$/);
-    if (!match) return note;
-    
-    const [, noteName, octave] = match;
-    // Find the index in the noteMap, including accidentals
-    let noteIndex = noteMap.indexOf(noteName.toLowerCase());
-    if (noteIndex === -1) return note;
-    
-    // Apply transposition
-    noteIndex = (noteIndex + semitones + 12) % 12;
-    
-    // Calculate octave change
-    const octaveNum = parseInt(octave || '4');
-    const octaveChange = Math.floor((noteMap.indexOf(noteName.toLowerCase()) + semitones) / 12);
-    const newOctave = octaveNum + octaveChange;
-    
-    // Get the new note name
-    const newNoteName = noteMap[noteIndex];
-    
-    return `${newNoteName}${newOctave}`;
-  };
-
-  const handleCopyPiece = (pieceId: number) => {
-    setSelectedPieceId(pieceId);
-    setTransposeSemitones(0);
-    setTransposeCopies(1);
-    setShowTransposeModal(true);
-  };
-
-  const confirmCopyPiece = () => {
-    if (selectedPieceId === null) return;
-    
-    const pieceIndex = currentExercise.pieces.findIndex(p => p.id === selectedPieceId);
-    const pieceToCopy = currentExercise.pieces[pieceIndex];
-    if (!pieceToCopy) return;
-
-    const maxExistingId = Math.max(...currentExercise.pieces.map(p => p.id));
-    const copyCount = Math.max(1, Math.min(99, transposeCopies || 1));
-
-    const copiesAsc = Array.from({ length: copyCount }, (_, idx) => {
-      const semitones = transposeSemitones * (idx + 1);
-      const { notes } = parseNotes(pieceToCopy.noteInput);
-      const transposedNotes = notes.map(note => transposeNote(note, semitones));
-      const transposedNoteInput = transposedNotes.join(' ');
-      return {
-        ...pieceToCopy,
-        id: maxExistingId + idx + 1,
-        noteInput: transposedNoteInput,
-      };
-    });
-
-    // Keep natural order: +S, +2S, ..., +NS.
-    const copiesForInsert = copiesAsc;
-    const newPieces = [...currentExercise.pieces];
-    newPieces.splice(pieceIndex + 1, 0, ...copiesForInsert);
-
-    setCurrentExercise({
-      ...currentExercise,
-      pieces: newPieces
-    });
-
-    setShowTransposeModal(false);
-    setSelectedPieceId(null);
-  };
-
-  const togglePieceExpansion = (pieceId: number) => {
-    setExpandedPieces(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(pieceId)) {
-        newSet.delete(pieceId);
-      } else {
-        newSet.add(pieceId);
-      }
-      return newSet;
-    });
-  };
-
-  const deletePiece = (pieceId: number) => {
-    setCurrentExercise({
-      ...currentExercise,
-      pieces: currentExercise.pieces.filter(p => p.id !== pieceId)
-    });
-    // Update expanded pieces state
-    setExpandedPieces(prev => {
-      const newSet = new Set(prev);
-      newSet.delete(pieceId);
-      // If we deleted the last piece, expand the new last piece
-      if (currentExercise.pieces.length > 1) {
-        const remainingPieces = currentExercise.pieces.filter(p => p.id !== pieceId);
-        if (remainingPieces.length > 0) {
-          newSet.add(remainingPieces[remainingPieces.length - 1].id);
-        }
-      }
-      return newSet;
-    });
-  };
-
-  // Function to convert note to Tone.js format
-  const noteToToneFormat = (note: string): string => {
-    if (note === '|') return '';
-    
-    // Extract note name and octave
-    const match = note.match(/^([a-g](?:b(?![a-g])|#)?)([3-5])?$/);
-    if (!match) return '';
-    
-    const [, noteName, octave] = match;
-    // Handle 'b' as a note name, not as a flat
-    const baseNote = noteName.replace(/(?<!^)b|#/, '');
-    const accidental = noteName.includes('#') ? '#' : (noteName.includes('b') && noteName !== 'b') ? 'b' : '';
-    
-    // Adjust octave if playOneOctaveLower is true
-    const octaveNum = parseInt(octave || '4');
-    const adjustedOctave = playOneOctaveLower ? octaveNum - 1 : octaveNum;
-    
-    return `${baseNote.toUpperCase()}${accidental}${adjustedOctave}`;
-  };
-
-  // Function to convert note to VexFlow format
-  const noteToVexFlowFormat = (note: string): { note: string, octave: string } => {
-    if (note === '|') return { note: '', octave: '' };
-    
-    // Extract note name and octave
-    const match = note.match(/^([a-g](?:b(?![a-g])|#)?)([3-5])?$/);
-    if (!match) return { note: '', octave: '' };
-    
-    const [, noteName, octave] = match;
-    // Handle 'b' as a note name, not as a flat
-    const baseNote = noteName.replace(/(?<!^)b|#/, '');
-    
-    return {
-      note: baseNote,
-      octave: octave || '4'
-    };
-  };
-
-  // Function to play a piece using Tone.js
-  const playPiece = async (piece: Piece) => {
-    const derived = derivePiece(piece);
-    console.log('playPiece called for piece id:', piece.id);
-    if (playingPieceId !== null) {
-      console.log('Stopping current playback');
-      Tone.Transport.stop();
-      Tone.Transport.cancel();
-      Tone.Transport.position = 0;
-      setPlayingPieceId(null);
-      return;
-    }
-
-    if (!isAudioReady || !samplerRef.current) {
-      console.log('Audio not ready:', { isAudioReady, sampler: samplerRef.current });
-      alert(t('error.audioNotReady'));
-      return;
-    }
-
-    setPlayingPieceId(piece.id);
-    console.log('Starting playback for piece id:', piece.id);
-
-    // Calculate note duration based on playback speed
-    const baseNoteDuration = 0.5; // 500ms for quarter note
-    const noteDuration = baseNoteDuration / Math.abs(playbackSpeed);
-    const pauseDuration = 0.1 / Math.abs(playbackSpeed);
-
-    // Reset and start Tone.js transport
-    await Tone.start();
-    Tone.Transport.stop();
-    Tone.Transport.cancel();
-    Tone.Transport.position = 0;
-    Tone.Transport.bpm.value = 60 * playbackSpeed;
-
-    // Schedule all notes
-    let currentTime = 0;
-    for (const note of derived.notes) {
-      if (note === '|') {
-        continue;
-      }
-      const toneNote = noteToToneFormat(note);
-      if (toneNote) {
-        console.log('Scheduling note', toneNote, 'at', currentTime);
-        Tone.Transport.schedule((time) => {
-          samplerRef.current!.triggerAttackRelease(toneNote, noteDuration, time);
-        }, currentTime);
-        currentTime += noteDuration + pauseDuration;
-      }
-    }
-
-    // Schedule the end of playback
-    Tone.Transport.schedule(() => {
-      console.log('Playback ended for piece id:', piece.id);
-      setPlayingPieceId(null);
-      
-      // Auto play next piece if enabled
-      if (autoPlayNext) {
-        const currentIndex = currentExercise.pieces.findIndex(p => p.id === piece.id);
-        if (currentIndex < currentExercise.pieces.length - 1) {
-          const nextPiece = currentExercise.pieces[currentIndex + 1];
-          setTimeout(() => playPiece(nextPiece), 500); // Small delay before playing next piece
-        }
-      }
-    }, currentTime);
-
-    // Start playback
-    console.log('Transport start');
-    Tone.Transport.start();
-  };
-
+  }
+  const piano = (
+    <label>
+      {t('piano')}
+      <select value={Number(lower)} onChange={(e) => updatePrefs({ lower: e.target.value === '1' })}>
+        <option value="0">{t('written')}</option>
+        <option value="1">{t('lower')}</option>
+      </select>
+    </label>
+  )
+  const play = (
+    <button
+      className={'btn ' + (editing ? '' : 'primary play')}
+      disabled={!playable || player.status === 'loading'}
+      onClick={() => {
+        if (player.playing) return player.stop()
+        if (player.status === 'error') return player.retry()
+        const queue = scores.slice(index, auto && !editing ? undefined : index + 1)
+        void player.play(
+          queue.map((s) => s.pitches),
+          speed,
+          lower,
+          (i) => setIndex(index + i)
+        )
+      }}
+    >
+      {player.playing ? <StopIcon /> : <PlayIcon />}
+      {player.playing
+        ? t('piece.stop')
+        : player.status === 'loading'
+        ? t('preparing')
+        : player.status === 'error'
+        ? t('retry')
+        : editing
+        ? t('preview')
+        : t('piece.play')}
+    </button>
+  )
+  const match = (e: Exercise) =>
+    [displayName(e), e.name].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  const groups =
+    panel === 'library'
+      ? [
+          { name: t('mine'), items: library.items.filter(match) },
+          { name: t('presets'), items: presets.filter(match) },
+        ]
+      : []
   return (
-    <div className="space-y-8 [overflow-wrap:anywhere]">
-      <input
-        ref={importInputRef}
-        type="file"
-        accept="application/json,.json"
-        className="hidden"
-        onChange={onImportFilePicked}
+    <div lang={locale}>
+      <WorkspaceHeader
+        editing={editing}
+        changeMode={(edit) => {
+          player.stop()
+          setEditing(edit)
+          setMessage('')
+        }}
+        library={() => {
+          setQuery('')
+          open('library')
+        }}
+        save={() => details('save')}
+        saveLabel={saveLabel}
+        share={() => open('share')}
+        piano={piano}
       />
-
-      {showMenu && (
-        <div className="bg-white p-4 rounded-lg shadow-lg border">
-          <h3 className="text-lg font-semibold mb-4">{t('exercise.list.title')}</h3>
-          {cloudBusy && <p className="text-sm text-gray-500 mb-2">{t('auth.working')}</p>}
-          {cloudError && <p className="text-sm text-red-600 mb-2">{cloudError}</p>}
-          <div className="space-y-2">
-            {[
-              ...presetExercises.sort((a, b) => a.name.localeCompare(b.name)),
-              ...exercises,
-            ].map(exercise => {
-              const isPreset = exercise.source === 'preset' || exercise.id.startsWith('preset:');
-              const isCloud = exercise.source === 'cloud';
-              return (
-                <div key={exercise.id} className="flex justify-between items-center p-2 hover:bg-gray-50 rounded gap-3">
-                  <button
-                    onClick={() => loadExercise(exercise)}
-                    className="min-w-0 flex-1 text-left flex items-center gap-3"
-                  >
-                    <span className="min-w-0">{exercise.name}</span>
-                    <span
-                      className={`text-xs font-semibold px-2 py-0.5 rounded border ${
-                        isPreset
-                          ? 'bg-purple-50 text-purple-700 border-purple-200'
-                          : isCloud
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-gray-50 text-gray-700 border-gray-200'
-                      }`}
-                    >
-                      {isPreset
-                        ? t('exercise.tag.preset')
-                        : isCloud
-                          ? t('exercise.tag.cloud')
-                          : t('exercise.tag.memory')}
-                    </span>
+      <main>
+        <Banner
+          title={displayName(exercise)}
+          description={exercise.description}
+          tag={
+            (preset ? t('warmup') + '　/　' : '') +
+            t('exercise.tag.' + exercise.source) +
+            (dirty ? ' · ' + t('unsaved') : '')
+          }
+          edit={editing ? () => details('details') : undefined}
+        />
+        {!panel && message && (
+          <p role="status" className="mt-3">
+            {message}
+          </p>
+        )}
+        <div className="workspace">
+          <article className="card">
+            <div className="row">
+              <div className="pair" aria-live="polite">
+                <h2>{t('piece.title', { id: index + 1 })}</h2>
+                <span className="tag">{range(score.pitches)}</span>
+              </div>
+              <p>{editing ? t('live') : `${index + 1} ${t('of')} ${pieces.length}`}</p>
+            </div>
+            {playable ? (
+              <Score notes={score.notes} lyrics={score.lyrics} beat={player.beat} />
+            ) : (
+              <p className="empty" role="status">
+                {score.invalid >= 0
+                  ? t('error.notes.invalidAt', { pos: score.invalid + 1, note: score.token })
+                  : t('error.notes.empty')}
+              </p>
+            )}
+            {player.status === 'error' && <p role="alert">{t('audioFailed')}</p>}
+            {editing ? (
+              <div className="editor">
+                <div className="row">
+                  <label htmlFor="notes">{t('notes')}</label>
+                  <button className="link" onClick={() => open('help')}>
+                    {t('notation')}
                   </button>
-                  {!isPreset && (
-                    <button
-                      onClick={() => deleteExercise(exercise.id)}
-                      className="px-2 py-1 text-red-600 hover:bg-red-50 rounded"
-                    >
-                      {t('exercise.delete')}
-                    </button>
-                  )}
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      <div>
-        <h2 className="mb-3 text-2xl font-bold">{currentExercise.name}</h2>
-        <div className="relative flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span
-              className={`text-xs font-semibold px-2 py-0.5 rounded border ${
-                (currentExercise.source === 'preset' || currentExercise.id.startsWith('preset:'))
-                  ? 'bg-purple-50 text-purple-700 border-purple-200'
-                  : currentExercise.source === 'cloud'
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-gray-50 text-gray-700 border-gray-200'
-              }`}
-            >
-              {(currentExercise.source === 'preset' || currentExercise.id.startsWith('preset:'))
-                ? t('exercise.tag.preset')
-                : currentExercise.source === 'cloud'
-                  ? t('exercise.tag.cloud')
-                  : t('exercise.tag.memory')}
-            </span>
-            <div className="group">
-              <button
-                type="button"
-                className="p-1 rounded hover:bg-gray-100 text-gray-600"
-                aria-label={t('exercise.typeInfo.aria')}
-              >
-                <InformationCircleIcon className="w-5 h-5" />
-              </button>
-              <div className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity absolute left-0 top-full mt-2 w-full max-w-xs z-10">
-                <div className="bg-gray-900 text-white text-xs rounded px-3 py-2 shadow-lg">
-                  <div className="font-semibold mb-1">{t('exercise.typeInfo.title')}</div>
-                  <div>
-                    <strong>{t('exercise.tag.preset')}</strong> {t('exercise.typeInfo.preset')}
-                    <br />
-                    <strong>{t('exercise.tag.memory')}</strong> {t('exercise.typeInfo.memory')}
-                    <br />
-                    <strong>{t('exercise.tag.cloud')}</strong> {t('exercise.typeInfo.cloud')}
+                <input
+                  id="notes"
+                  ref={notesField}
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  placeholder="c d e f | g f e d | c"
+                  value={piece.noteInput}
+                  onChange={(e) => input({ noteInput: e.target.value })}
+                />
+                <label htmlFor="lyrics">{t('lyrics')}</label>
+                <input
+                  id="lyrics"
+                  placeholder="Do Re Mi Fa | Sol Fa Mi Re | Do"
+                  value={piece.lyricsInput}
+                  onChange={(e) => input({ lyricsInput: e.target.value })}
+                />
+                <div className="row wrap">
+                  {play}
+                  <div className="pair">
+                    <button
+                      className="btn"
+                      disabled={!playable}
+                      onClick={() => {
+                        setStep(0)
+                        setCopies(1)
+                        open('copy')
+                      }}
+                    >
+                      {t('copyPiece')}
+                    </button>
+                    <button
+                      className="icon danger"
+                      aria-label={t('piece.delete')}
+                      onClick={() => {
+                        const rest = pieces.filter((_, i) => i !== index)
+                        changePieces(
+                          rest.length ? rest : [blankPiece()],
+                          Math.max(0, Math.min(index, rest.length - 1))
+                        )
+                        setUndo({ pieces, index })
+                      }}
+                    >
+                      <TrashIcon />
+                    </button>
                   </div>
                 </div>
+                {undo && (
+                  <button className="link" onClick={() => changePieces(undo.pieces, undo.index)}>
+                    {t('undo')}
+                  </button>
+                )}
               </div>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={exportExerciseToJson}
-              className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
-            >
-              {t('exercise.export')}
-            </button>
-            <button
-              onClick={saveExercise}
-              className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-            >
-              {t('exercise.save')}
-            </button>
-          </div>
-        </div>
-      </div>
-      {cloudError && !showMenu && (
-        <p className="text-sm text-red-600">{cloudError}</p>
-      )}
-      {!user && (
-        <p className="text-sm text-gray-600">{t('auth.saveHint')}</p>
-      )}
-
-      {/* Collapsible Help Section */}
-      <div className="bg-blue-50 rounded-lg border border-blue-200">
-        <button
-          className="w-full flex justify-between items-center px-4 py-3 focus:outline-none"
-          onClick={() => setShowHelp((prev) => !prev)}
-        >
-          <span className="text-lg font-semibold text-blue-800">{t('help.title')}</span>
-          <svg
-            className={`w-5 h-5 transform transition-transform ${showHelp ? 'rotate-180' : ''}`}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M19 9l-7 7-7-7"
-            />
-          </svg>
-        </button>
-        {showHelp && (
-          <div className="p-4 space-y-2 text-blue-700 border-t border-blue-200">
-            <p><strong>{t('help.notesFormat.title')}</strong> {t('help.notesFormat.body')}</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>{t('help.notesFormat.noteNames')}</li>
-              <li>{t('help.notesFormat.accidentals')}</li>
-              <li>{t('help.notesFormat.octaves')}</li>
-              <li>{t('help.notesFormat.separate')}</li>
-              <li>{t('help.notesFormat.bar')} <code className="bg-blue-100 px-1 rounded">|</code></li>
-              <li>{t('help.notesFormat.examples')}
-                <ul className="list-disc pl-5 mt-1">
-                  <li><code className="bg-blue-100 px-1 rounded">c d e f</code> — {t('help.notesFormat.example.basic')}</li>
-                  <li><code className="bg-blue-100 px-1 rounded">c# db e f#</code> — {t('help.notesFormat.example.acc')}</li>
-                  <li><code className="bg-blue-100 px-1 rounded">c d e f | g a b c5</code> — {t('help.notesFormat.example.bar')}</li>
-                </ul>
-              </li>
-            </ul>
-            <p><strong>{t('help.lyricsFormat.title')}</strong> {t('help.lyricsFormat.body')}</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>{t('help.lyricsFormat.perNote')}</li>
-              <li>{t('help.lyricsFormat.bar')} <code className="bg-blue-100 px-1 rounded">|</code></li>
-              <li>{t('help.lyricsFormat.example')} <code className="bg-blue-100 px-1 rounded">Do Re Mi Fa | Sol La Ti Do</code></li>
-            </ul>
-          </div>
-        )}
-      </div>
-
-      {/* Exercise Description */}
-      {currentExercise.description && (
-        <div className="bg-green-50 rounded-lg border border-green-200">
-          <div className="p-4">
-            <h3 className="text-lg font-semibold text-green-800 mb-2">{t('exercise.description.title')}</h3>
-            <div className="text-green-700">
-              {showFullDescription ? (
-                <div className="whitespace-pre-wrap">{currentExercise.description}</div>
-              ) : (
-                <div>
-                  {currentExercise.description.split('\n')[0]}
-                  {currentExercise.description.includes('\n') && '...'}
+            ) : (
+              <>
+                <div className="track">
+                  <div
+                    style={{ width: ((player.beat + 1) / Math.max(1, score.pitches.length)) * 100 + '%' }}
+                  />
                 </div>
-              )}
-              {currentExercise.description.includes('\n') && (
+                <div className="row times">
+                  <span>{time((Math.max(0, player.beat) * 0.6) / speed)}</span>
+                  {time((score.pitches.length * 0.6) / speed)}
+                </div>
+                <div className="transport pair">
+                  <button
+                    className="icon"
+                    aria-label={t('prev')}
+                    disabled={!index}
+                    onClick={() => select(index - 1)}
+                  >
+                    <BackwardIcon />
+                  </button>
+                  {play}
+                  <button
+                    className="icon"
+                    aria-label={t('next')}
+                    disabled={index === pieces.length - 1}
+                    onClick={() => select(index + 1)}
+                  >
+                    <ForwardIcon />
+                  </button>
+                </div>
+                <div className="settings">
+                  {variants && (
+                    <label className="sing">
+                      {t('sing')}
+                      <select
+                        value={variant}
+                        onChange={(e) => updatePrefs({ variant: Number(e.target.value) })}
+                      >
+                        <option value={-1}>{t('original')}</option>
+                        {variants.map((v, i) => (
+                          <option key={i} value={i}>
+                            {v === 'lipsroll' ? t('lipRoll') : v || t('exercise.variants.noLyrics')}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <label>
+                    {t('speed')}
+                    <select value={speed} onChange={(e) => updatePrefs({ speed: Number(e.target.value) })}>
+                      {speeds.map((v) => (
+                        <option key={v} value={v}>
+                          {v}×
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div>
+                    {t('transpose')}
+                    <div className="stepper">
+                      <button
+                        aria-label={t('down')}
+                        disabled={shift <= -12}
+                        onClick={() => updatePrefs({ shift: shift - 1 })}
+                      >
+                        <MinusIcon />
+                      </button>
+                      <button
+                        aria-label={t('playback.transpose.reset')}
+                        title={t('playback.transpose.reset')}
+                        onClick={() => updatePrefs({ shift: 0 })}
+                      >
+                        {shift > 0 ? '+' : ''}
+                        {shift}
+                      </button>
+                      <button
+                        aria-label={t('up')}
+                        disabled={shift >= 12}
+                        onClick={() => updatePrefs({ shift: shift + 1 })}
+                      >
+                        <PlusIcon />
+                      </button>
+                    </div>
+                  </div>
+                  {piano}
+                </div>
+              </>
+            )}
+          </article>
+          <aside className="card">
+            <div className="row wrap">
+              <h2>{t('pieces')}</h2>
+              {editing ? (
                 <button
-                  onClick={() => setShowFullDescription(!showFullDescription)}
-                  className="mt-2 text-green-600 hover:text-green-800 text-sm font-medium"
+                  className="link"
+                  onClick={() => {
+                    changePieces([...pieces, blankPiece(nextId)], pieces.length)
+                    notesField.current?.focus()
+                  }}
                 >
-                  {showFullDescription ? t('exercise.description.showLess') : t('exercise.description.showMore')}
+                  ＋ {t('exercise.variants.add')}
+                </button>
+              ) : (
+                <button
+                  className="pair toggle"
+                  role="switch"
+                  aria-checked={auto}
+                  onClick={() => updatePrefs({ auto: !auto })}
+                >
+                  {t('auto')}
+                  <span />
                 </button>
               )}
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Lyrics Variants */}
-      <div className="bg-amber-50 rounded-lg border border-amber-200">
-        <div className="p-4">
-          <h3 className="text-lg font-semibold text-amber-800 mb-3">{t('exercise.variants.title')}</h3>
-          {currentExercise.variants && currentExercise.variants.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-3">
-              {currentExercise.variants.map((variant, idx) => (
-                <div key={idx} className="flex items-center gap-1">
-                  <button
-                    onClick={() => setActiveVariant(prev => prev === idx ? null : idx)}
-                    className={`px-3 py-1.5 rounded-l-full text-sm font-medium transition-colors ${
-                      activeVariant === idx
-                        ? 'bg-amber-600 text-white'
-                        : 'bg-white text-amber-800 border border-amber-300 hover:bg-amber-100'
-                    }`}
-                  >
-                    {variant || t('exercise.variants.noLyrics')}
-                  </button>
-                  <button
-                    onClick={() => {
-                      const updated = currentExercise.variants!.filter((_, i) => i !== idx);
-                      setCurrentExercise({ ...currentExercise, variants: updated.length > 0 ? updated : undefined });
-                      if (activeVariant === idx) setActiveVariant(null);
-                      else if (activeVariant !== null && activeVariant > idx) setActiveVariant(activeVariant - 1);
-                    }}
-                    className={`px-2 py-1.5 rounded-r-full text-sm transition-colors ${
-                      activeVariant === idx
-                        ? 'bg-amber-700 text-amber-200 hover:bg-amber-800'
-                        : 'bg-white text-amber-400 border border-l-0 border-amber-300 hover:text-red-600 hover:bg-red-50'
-                    }`}
-                    title={t('exercise.variants.delete')}
-                  >
-                    &times;
-                  </button>
-                </div>
+            <div className="sequence">
+              {scores.map((s, i) => (
+                <button
+                  key={pieces[i].id}
+                  aria-current={index === i}
+                  aria-label={t('piece.title', { id: i + 1 }) + ' ' + range(s.pitches)}
+                  onClick={() => select(i)}
+                >
+                  <span>{String(i + 1).padStart(2, '0')}</span>
+                  {range(s.pitches)}
+                  {index === i && <Wave />}
+                </button>
               ))}
             </div>
+            {editing ? (
+              <button className="link" onClick={() => open('variants')}>
+                {t('manage')} ›
+              </button>
+            ) : (
+              <p>
+                {t('total', {
+                  pieces: pieces.length,
+                  notes: scores.reduce((n, s) => n + s.pitches.length, 0),
+                })}
+              </p>
+            )}
+          </aside>
+        </div>
+      </main>
+      {panel === 'library' && (
+        <Modal title={t('app.exercises')} close={close}>
+          <div className="pair wrap">
+            <button
+              className="btn primary"
+              onClick={() => replace(normalize({}, t('app.newExercise')), true)}
+            >
+              {t('app.newExercise')}
+            </button>
+            <button className="btn" onClick={() => file.current?.click()}>
+              {t('app.import')}
+            </button>
+            <input
+              hidden
+              ref={file}
+              type="file"
+              accept=".json,application/json"
+              onChange={(e) => {
+                const selected = e.target.files?.[0]
+                if (selected) void importFile(selected)
+                e.target.value = ''
+              }}
+            />
+          </div>
+          <input
+            type="search"
+            aria-label={t('search')}
+            placeholder={t('search')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {library.busy && <p>{t('auth.working')}</p>}
+          {(library.error || message) && <p role="alert">{message || library.error}</p>}
+          {groups.every((g) => !g.items.length) && (
+            <p>
+              {t('noMatch')}{' '}
+              <button className="link" onClick={() => setQuery('')}>
+                {t('clear')}
+              </button>
+            </p>
           )}
-          {activeVariant !== null && (
-            <p className="mb-3 text-xs text-amber-600">{t('exercise.variants.hint')}</p>
-          )}
-          {showAddVariant ? (
-            <div className="flex flex-wrap gap-2">
+          {groups
+            .filter((g) => g.items.length)
+            .map((g) => (
+              <section key={g.name}>
+                <h3>{g.name}</h3>
+                {g.items.map((e) => (
+                  <div key={e.id} className="row entry">
+                    <button onClick={() => replace(e)}>
+                      {displayName(e)}
+                      {e.name !== displayName(e) && ' · ' + e.name}
+                      <span>
+                        {t('pieces')} · {e.pieces.length}　
+                        {range(e.pieces.flatMap((p) => readPiece(p).pitches))}　
+                        {t('exercise.tag.' + e.source)}
+                      </span>
+                    </button>
+                    {e.source !== 'preset' && (
+                      <button
+                        className="icon danger"
+                        aria-label={t('piece.delete') + ' ' + e.name}
+                        onClick={() => {
+                          setRemove(e)
+                          open('delete')
+                        }}
+                      >
+                        <TrashIcon />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </section>
+            ))}
+          <button className="link" onClick={close}>
+            {t('app.hideExercises')}
+          </button>
+        </Modal>
+      )}
+      {panel === 'delete' && remove && (
+        <Modal title={t('modal.delete.title')} close={() => open('library')} busy={library.busy}>
+          <p>
+            {remove.name} · {t('modal.delete.confirm')}
+          </p>
+          {library.error && <p role="alert">{library.error}</p>}
+          <button
+            className="btn danger"
+            disabled={library.busy}
+            onClick={async () => {
+              if (await library.change(remove, true)) {
+                if (remove.id === exercise.id && !dirty) replace(presets[0])
+                open('library')
+              }
+            }}
+          >
+            {t('piece.delete')}
+          </button>
+        </Modal>
+      )}
+      {panel === 'replace' && (
+        <Modal title={t('replace')} close={close}>
+          <div className="pair wrap">
+            <button className="btn primary" onClick={() => details('save')}>
+              {saveLabel}
+            </button>
+            <button className="btn danger" onClick={() => pending.current?.()}>
+              {t('discard')}
+            </button>
+            <button className="btn" onClick={close}>
+              {t('modal.cancel')}
+            </button>
+          </div>
+        </Modal>
+      )}
+      {(panel === 'save' || panel === 'details') && (
+        <Modal title={panel === 'details' ? t('details') : saveLabel} close={close} busy={library.busy}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void save()
+            }}
+          >
+            <label>
+              {t('modal.save.name')}
+              <input required value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label>
+              {t('modal.save.description')}
+              <textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />
+            </label>
+            {panel === 'save' && <p>{library.user ? t('exercise.typeInfo.cloud') : t('localOnly')}</p>}
+            {library.error && <p role="alert">{library.error}</p>}
+            <button className="btn primary" disabled={!name.trim() || library.busy}>
+              {panel === 'details' ? t('apply') : saveLabel}
+            </button>
+          </form>
+        </Modal>
+      )}
+      {panel === 'copy' && (
+        <Modal title={t('copyPiece')} close={close}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              copy()
+            }}
+          >
+            <label>
+              {t('modal.transpose.semitones')}
               <input
-                type="text"
-                value={newVariantInput}
-                onChange={(e) => setNewVariantInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    const val = newVariantInput.trim();
-                    const prev = currentExercise.variants ?? [];
-                    setCurrentExercise({ ...currentExercise, variants: [...prev, val] });
-                    setNewVariantInput('');
-                    setShowAddVariant(false);
-                  } else if (e.key === 'Escape') {
-                    setNewVariantInput('');
-                    setShowAddVariant(false);
-                  }
+                type="number"
+                min="-12"
+                max="12"
+                required
+                defaultValue="0"
+                onChange={(e) => setStep(Number(e.target.value))}
+              />
+            </label>
+            <label>
+              {t('modal.transpose.copies')}
+              <input
+                type="number"
+                min="1"
+                max="99"
+                required
+                defaultValue="1"
+                onChange={(e) => setCopies(Number(e.target.value))}
+              />
+            </label>
+            {message && <p role="alert">{message}</p>}
+            <button className="btn primary">{t('piece.copy')}</button>
+          </form>
+        </Modal>
+      )}
+      {panel === 'variants' && (
+        <Modal title={t('exercise.variants.title')} close={close}>
+          {variants?.map((v, i) => (
+            <div className="row" key={i}>
+              <span>{v || t('exercise.variants.noLyrics')}</span>
+              <button
+                className="icon danger"
+                aria-label={t('exercise.variants.delete') + ' ' + v}
+                onClick={() => {
+                  const rest = variants.filter((_, j) => i !== j)
+                  setExercise({ ...exercise, variants: rest.length ? rest : undefined })
+                  updatePrefs({ variant: variant === i ? -1 : variant > i ? variant - 1 : variant })
                 }}
-                autoFocus
-                className="border border-amber-300 rounded px-2 py-1 min-w-0 basis-40 flex-1 text-sm"
+              >
+                <TrashIcon />
+              </button>
+            </div>
+          ))}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              setExercise({ ...exercise, variants: [...(variants ?? []), newVariant.trim()] })
+              setNewVariant('')
+            }}
+          >
+            <label>
+              {t('lyrics')}
+              <input
+                value={newVariant}
                 placeholder={t('exercise.variants.addPlaceholder')}
+                onChange={(e) => setNewVariant(e.target.value)}
+              />
+            </label>
+            <button className="btn primary" disabled={!newVariant.trim()}>
+              {t('exercise.variants.add')}
+            </button>
+          </form>
+        </Modal>
+      )}
+      {panel === 'share' && (
+        <Modal title={t('share')} close={close}>
+          {shareable && (
+            <>
+              <p>{t('included')}</p>
+              <input
+                readOnly
+                aria-label={t('copyLink')}
+                value={location.href}
+                onFocus={(e) => e.target.select()}
               />
               <button
-                onClick={() => {
-                  const val = newVariantInput.trim();
-                  const prev = currentExercise.variants ?? [];
-                  setCurrentExercise({ ...currentExercise, variants: [...prev, val] });
-                  setNewVariantInput('');
-                  setShowAddVariant(false);
+                className="btn primary"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(location.href)
+                    setCopied(true)
+                  } catch {
+                    setMessage(t('manual'))
+                  }
                 }}
-                className="px-3 py-1 bg-amber-600 text-white rounded text-sm hover:bg-amber-700"
               >
-                {t('exercise.variants.add')}
+                {copied ? t('copied') : t('copyLink')}
               </button>
-              <button
-                onClick={() => { setNewVariantInput(''); setShowAddVariant(false); }}
-                className="px-3 py-1 bg-white text-amber-700 border border-amber-300 rounded text-sm hover:bg-amber-100"
-              >
-                {t('modal.cancel')}
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => setShowAddVariant(true)}
-              className="px-3 py-1.5 rounded-full text-sm font-medium bg-white text-amber-700 border border-dashed border-amber-400 hover:bg-amber-100 transition-colors"
-            >
-              + {t('exercise.variants.add')}
-            </button>
+              {message && <p role="status">{message}</p>}
+            </>
           )}
-        </div>
-      </div>
-
-      {/* Global Playback Speed Control */}
-      <div className="bg-gray-50 rounded-lg border border-gray-200 p-4">
-        <div className="grid gap-4 md:grid-cols-2">
-          <label className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-lg font-semibold text-gray-800">{t('playback.speed')}</span>
-            <select
-              value={playbackSpeed}
-              onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
-              className="px-3 py-1 border rounded bg-white"
-            >
-              <option value="0.25">0.25x</option>
-              <option value="0.5">0.5x</option>
-              <option value="0.75">0.75x</option>
-              <option value="1">1x</option>
-              <option value="1.25">1.25x</option>
-              <option value="1.5">1.5x</option>
-              <option value="1.75">1.75x</option>
-              <option value="2">2x</option>
-            </select>
-          </label>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-lg font-semibold text-gray-800">{t('playback.autoNext')}</span>
-            <button
-              onClick={() => setAutoPlayNext(!autoPlayNext)}
-              className={`px-3 py-1 rounded ${
-                autoPlayNext ? 'bg-green-600' : 'bg-gray-600'
-              } text-white hover:opacity-90`}
-            >
-              {autoPlayNext ? t('toggle.on') : t('toggle.off')}
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-lg font-semibold text-gray-800">{t('playback.octaveLower')}</span>
-            <button
-              onClick={() => setPlayOneOctaveLower(!playOneOctaveLower)}
-              className={`px-3 py-1 rounded ${
-                playOneOctaveLower ? 'bg-green-600' : 'bg-gray-600'
-              } text-white hover:opacity-90`}
-            >
-              {playOneOctaveLower ? t('toggle.on') : t('toggle.off')}
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-lg font-semibold text-gray-800">{t('playback.transpose')}</span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setGlobalTranspose(prev => prev - 1)}
-                className="px-2 py-1 bg-gray-600 text-white rounded hover:bg-gray-700 text-sm font-bold"
-              >
-                &minus;
-              </button>
-              <span className={`w-8 text-center font-mono font-semibold ${globalTranspose !== 0 ? 'text-blue-700' : 'text-gray-600'}`}>
-                {globalTranspose > 0 ? `+${globalTranspose}` : globalTranspose}
-              </span>
-              <button
-                onClick={() => setGlobalTranspose(prev => prev + 1)}
-                className="px-2 py-1 bg-gray-600 text-white rounded hover:bg-gray-700 text-sm font-bold"
-              >
-                +
-              </button>
-              {globalTranspose !== 0 && (
-                <button
-                  onClick={() => setGlobalTranspose(0)}
-                  className="px-2 py-1 text-xs text-gray-500 hover:text-gray-800"
-                >
-                  {t('playback.transpose.reset')}
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {currentExercise.pieces.map((rawPiece) => {
-        const piece = derivePiece(rawPiece);
-        return (
-        <div key={piece.id} className="mb-8">
-          <div className="border rounded-lg">
-            <div className="flex items-center gap-1 rounded-t-lg bg-gray-50 p-2 text-xs sm:gap-3 sm:p-4 sm:text-base">
-              <h3 className="flex-1 font-semibold sm:text-lg">{t('piece.title', { id: piece.id })}</h3>
-              <button
-                onClick={() => playPiece(piece)}
-                className={`shrink-0 px-2 py-2 rounded text-white ${
-                  playingPieceId === piece.id
-                    ? 'bg-red-600 hover:bg-red-700'
-                    : 'bg-green-600 hover:bg-green-700'
-                }`}
-              >
-                {playingPieceId === piece.id ? t('piece.stop') : t('piece.play')}
-              </button>
-              <button
-                aria-expanded={expandedPieces.has(piece.id)}
-                onClick={() => togglePieceExpansion(piece.id)}
-                className="shrink-0 rounded border bg-white px-2 py-2 hover:bg-gray-100"
-              >
-                {expandedPieces.has(piece.id) ? t('piece.collapse') : t('piece.edit')}
-              </button>
-            </div>
-
-            {expandedPieces.has(piece.id) && (
-              <div className="p-4 space-y-4">
-                {piece.error && (
-                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-2 rounded">
-                    {piece.error}
-                  </div>
-                )}
-                <form onSubmit={handleSubmit(piece.id)} className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
-                  <div>
-                    <label className="block text-sm font-medium mb-1">{t('piece.notes.label')}</label>
-                    <input
-                      type="text"
-                      value={piece.noteInput}
-                      onChange={e => handleInputChange(piece.id, 'noteInput', e.target.value)}
-                      className={`border rounded px-2 py-1 w-full min-w-0 ${piece.error ? 'border-red-500' : ''}`}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">{t('piece.lyrics.label')}</label>
-                    <input
-                      type="text"
-                      value={piece.lyricsInput}
-                      onChange={e => handleInputChange(piece.id, 'lyricsInput', e.target.value)}
-                      className="border rounded px-2 py-1 w-full min-w-0"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-                  >
-                    {t('piece.update')}
-                  </button>
-                </form>
-                <div className="flex flex-wrap gap-2">
-                  <button onClick={() => handleCopyPiece(piece.id)} className="rounded bg-purple-600 px-3 py-2 text-white hover:bg-purple-700">
-                    {t('piece.copy')}
-                  </button>
-                  <button onClick={() => deletePiece(piece.id)} className="rounded bg-red-600 px-3 py-2 text-white hover:bg-red-700">
-                    {t('piece.delete')}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-          {/* Music sheet always visible below the card */}
-          <div 
-            id={`notation-${piece.id}`} 
-            className="staff bg-white py-2 rounded-lg shadow-lg overflow-x-auto mt-2"
-          />
-        </div>
-      )})}
-
-      <button
-        onClick={addPiece}
-        className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
-      >
-        {t('piece.add')}
-      </button>
-
-      {/* Transpose Modal */}
-      {showTransposeModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-          <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full max-h-screen overflow-y-auto">
-            <h3 className="text-lg font-semibold mb-4">{t('modal.transpose.title')}</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">
-                  {t('modal.transpose.semitones')}
-                </label>
-                <input
-                  type="number"
-                  min="-12"
-                  max="12"
-                  value={transposeSemitones}
-                  onChange={(e) => setTransposeSemitones(parseInt(e.target.value) || 0)}
-                  className="border rounded px-2 py-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">
-                  {t('modal.transpose.copies')}
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="99"
-                  value={transposeCopies}
-                  onChange={(e) => setTransposeCopies(parseInt(e.target.value) || 1)}
-                  className="border rounded px-2 py-1 w-full"
-                />
-              </div>
-              <div className="flex flex-wrap justify-end gap-2">
-                <button
-                  onClick={() => setShowTransposeModal(false)}
-                  className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
-                >
-                  {t('modal.cancel')}
-                </button>
-                <button
-                  onClick={confirmCopyPiece}
-                  className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-                >
-                  {t('modal.copy')}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+          <p>{t('fileHint')}</p>
+          <button className="btn" onClick={() => download(exercise)}>
+            {t('download')}
+          </button>
+        </Modal>
       )}
-
-      {/* Save Exercise Modal */}
-      {showSaveModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-          <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full max-h-screen overflow-y-auto">
-            <h3 className="text-lg font-semibold mb-4">{t('modal.save.title')}</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">
-                  {t('modal.save.name')}
-                </label>
-                <input
-                  type="text"
-                  value={exerciseName}
-                  onChange={(e) => setExerciseName(e.target.value)}
-                  className="border rounded px-2 py-1 w-full"
-                  placeholder={t('modal.save.namePlaceholder')}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">
-                  {t('modal.save.description')}
-                </label>
-                <textarea
-                  value={exerciseDescription}
-                  onChange={(e) => setExerciseDescription(e.target.value)}
-                  className="border rounded px-2 py-1 w-full h-24 resize-none"
-                  placeholder={t('modal.save.descriptionPlaceholder')}
-                />
-              </div>
-              {cloudError && <p className="text-sm text-red-600">{cloudError}</p>}
-              <div className="flex flex-wrap justify-end gap-2">
-                <button
-                  onClick={() => setShowSaveModal(false)}
-                  disabled={cloudBusy}
-                  className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700 disabled:opacity-60"
-                >
-                  {t('modal.cancel')}
-                </button>
-                <button
-                  onClick={() => void confirmSaveExercise()}
-                  disabled={cloudBusy}
-                  className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-60"
-                >
-                  {cloudBusy ? t('auth.working') : t('modal.save.save')}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Exercise Modal */}
-      {showDeleteModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-          <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full max-h-screen overflow-y-auto">
-            <h3 className="text-lg font-semibold mb-4">{t('modal.delete.title')}</h3>
-            <p className="mb-4">{t('modal.delete.confirm')}</p>
-            <div className="flex flex-wrap justify-end gap-2">
-              <button
-                onClick={() => setShowDeleteModal(false)}
-                disabled={cloudBusy}
-                className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700 disabled:opacity-60"
-              >
-                {t('modal.cancel')}
-              </button>
-              <button
-                onClick={() => void confirmDeleteExercise()}
-                disabled={cloudBusy}
-                className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-60"
-              >
-                {cloudBusy ? t('auth.working') : t('modal.delete.delete')}
-              </button>
-            </div>
-          </div>
-        </div>
+      {panel === 'help' && (
+        <Modal title={t('help.title')} close={close}>
+          {[
+            'notesFormat.body',
+            'notesFormat.noteNames',
+            'notesFormat.accidentals',
+            'notesFormat.octaves',
+            'notesFormat.bar',
+            'lyricsFormat.body',
+            'lyricsFormat.bar',
+            'lyricsFormat.example',
+          ].map((k) => (
+            <p key={k}>{t('help.' + k)}</p>
+          ))}
+        </Modal>
       )}
     </div>
-  );
-});
-
-export default MusicNotation; 
+  )
+}

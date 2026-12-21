@@ -1,0 +1,156 @@
+import { expect, test } from '@playwright/test'
+
+// Short silent WAV keeps sequencing tests independent of the piano sample CDN.
+test.beforeEach(async ({ page }) => {
+  const sample = Buffer.alloc(1644)
+  sample.write('RIFF')
+  sample.writeUInt32LE(sample.length - 8, 4)
+  sample.write('WAVEfmt ', 8)
+  sample.writeUInt32LE(16, 16)
+  sample.writeUInt16LE(1, 20)
+  sample.writeUInt16LE(1, 22)
+  sample.writeUInt32LE(8000, 24)
+  sample.writeUInt32LE(16000, 28)
+  sample.writeUInt16LE(2, 32)
+  sample.writeUInt16LE(16, 34)
+  sample.write('data', 36)
+  sample.writeUInt32LE(sample.length - 44, 40)
+  await page.route('https://tonejs.github.io/**', (route) =>
+    route.fulfill({
+      contentType: 'audio/wav',
+      headers: { 'access-control-allow-origin': '*' },
+      body: sample,
+    })
+  )
+})
+
+test('practice and edit keep the same piece', async ({ page }) => {
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(page.locator('.vf-stavenote')).toHaveCount(9)
+  await page.getByLabel('Sing with').selectOption('1')
+  await page.getByLabel('Speed').selectOption('0.75')
+  await button('Next piece').click()
+  await page.screenshot({ path: test.info().outputPath('practice.png') })
+  await button('Edit').click()
+  await expect(page.locator('#notes')).toHaveValue(/^c#4/)
+  await button('Copy piece').click()
+  await page.keyboard.press('Escape')
+  await expect(button('Copy piece')).toBeFocused()
+  await page.locator('#lyrics').fill('Do Re Mi')
+  await button('Practice').click()
+  await button('Share').click()
+  await expect(button('Copy practice link')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await button('Edit').click()
+  await expect(page.locator('#lyrics')).toHaveValue('Do Re Mi')
+})
+
+test('new exercise, undo, copy and save', async ({ page }) => {
+  await page.goto('/#exercise=1-2-3-4-5-4-3-2-1&variant=1')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Exercises').click()
+  await button('New Exercise').click()
+  await expect(page.locator('#notes')).toBeFocused()
+  await page.locator('#notes').fill('c d e')
+  await button('Delete').click()
+  await button('Undo deletion').click()
+  await expect(page.locator('#notes')).toHaveValue('c d e')
+  await button('Copy piece').click()
+  await page.getByRole('spinbutton').first().fill('1')
+  await button('Copy').click()
+  await expect(page.locator('#notes')).toHaveValue('c#4 d#4 f4')
+  await button('Save').click()
+  await page.getByRole('dialog').getByRole('textbox').first().fill('Morning')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'Morning' })).toBeVisible()
+  await expect(page.getByLabel('Sing with')).toHaveCount(0)
+})
+
+test('auto play follows the score and stops on edit', async ({ page }) => {
+  await page.goto('/#exercise=1-2-3-4-5-4-3-2-1&speed=2&autoPlay=1')
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(page.locator('.sounding')).toHaveCount(1)
+  await expect(page.getByRole('heading', { name: 'Piece 2' })).toBeVisible()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(page.locator('.sounding')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Preview', exact: true })).toBeEnabled()
+})
+
+for (const locale of ['en', 'uk'])
+  test('responsive workspace ' + locale, async ({ page }) => {
+    await page.addInitScript((lang) => localStorage.setItem('locale', lang), locale)
+    await page.goto('/')
+    await expect(page.locator('.vf-stavenote')).toHaveCount(9)
+    for (const width of [1360, 390, 320, 768]) {
+      await page.setViewportSize({ width, height: width > 900 ? 900 : 844 })
+      for (const mode of [0, 1]) {
+        await page.locator('.modes button').nth(mode).click()
+        await expect(page.locator('.vf-stavenote')).toHaveCount(9)
+        await page.screenshot({
+          path: test.info().outputPath(locale + width + '-' + mode + '.png'),
+          fullPage: true,
+        })
+        expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+        if (!mode) await expect(page.locator('.play')).toBeInViewport()
+      }
+    }
+  })
+
+test('practice link restores settings and custom edits export as JSON', async ({ page }) => {
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.getByLabel('Sing with').selectOption('1')
+  await page.getByLabel('Speed').selectOption('0.75')
+  await button('Up a semitone').click()
+  await page.getByRole('switch').click()
+  await button('Share').click()
+  const url = await page.getByRole('textbox').inputValue()
+  const student = await page.context().browser()!.newPage()
+  await student.goto(url)
+  await expect(student.getByLabel('Sing with')).toHaveValue('1')
+  await expect(student.getByLabel('Speed')).toHaveValue('0.75')
+  await expect(student.getByRole('switch')).toBeChecked()
+  await expect(student.locator('.tag')).toHaveText('C♯4 – G♯4')
+  await student.close()
+  await page.keyboard.press('Escape')
+  await button('Edit').click()
+  await page.locator('#notes').fill('d e f')
+  await button('Practice').click()
+  await button('Share').click()
+  const download = page.waitForEvent('download')
+  await button('Download exercise (.json)').click()
+  const file = await (await download).path()
+  await page.keyboard.press('Escape')
+  await button('Exercises').click()
+  await page.locator('input[type=file]').setInputFiles(file)
+  await button('Discard').click()
+  await expect(page.locator('.vf-stavenote')).toHaveCount(3)
+  await button('Edit').click()
+  await expect(page.locator('#notes')).toHaveValue('d e f')
+})
+
+test('notation handles long phrases, flats, and the full preset range', async ({ page }) => {
+  await page.goto('/#exercise=orpeggio')
+  await page.getByRole('button', { name: /Piece 11 / }).click()
+  await expect(page.locator('.vf-stavenote')).toHaveCount(7)
+  await expect(page.locator('.tag')).toHaveText('C5 – C6')
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.locator('#notes').fill('bb3 c d eb f g a bb')
+  await expect(page.locator('.vf-stavenote')).toHaveCount(8)
+  await page.getByRole('button', { name: 'Practice' }).click()
+  await page.getByRole('button', { name: 'Up a semitone' }).click()
+  await expect(page.locator('.tag')).toHaveText('B3 – B4')
+})
+
+test('piano failure keeps the staff visible and offers a working retry', async ({ page }) => {
+  const fail = (route: import('@playwright/test').Route) => route.abort()
+  await page.route('https://tonejs.github.io/**', fail)
+  await page.goto('/')
+  const retry = page.getByRole('button', { name: 'Retry' })
+  await expect(retry).toBeVisible()
+  await expect(page.locator('.vf-stavenote')).toHaveCount(9)
+  await page.unroute('https://tonejs.github.io/**', fail)
+  await retry.click()
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 15000 })
+})

@@ -1,3 +1,4 @@
+import { Modal } from './Modal';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { formatSupabaseError } from '../lib/errors';
@@ -17,7 +18,7 @@ export function AuthPanel() {
   if (!configured) {
     return (
       <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
-        {t('auth.notConfigured')}
+        {t('localOnly')}
       </span>
     );
   }
@@ -76,82 +77,82 @@ export function AuthPanel() {
           setError(null);
           setInfo(null);
         }}
-        className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700"
+        className="plain"
       >
         {t('auth.signIn')}
       </button>
 
       {open && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-full overflow-y-auto space-y-4">
-            <h3 className="text-lg font-semibold">
-              {mode === 'signin' ? t('auth.signInTitle') : t('auth.signUpTitle')}
-            </h3>
+        <Modal
+          title={mode === 'signin' ? t('auth.signInTitle') : t('auth.signUpTitle')}
+          close={() => setOpen(false)}
+          busy={busy}
+        >
+          <form className="space-y-4" onSubmit={onSubmit}>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="auth-email">
+                {t('auth.email')}
+              </label>
+              <input
+                id="auth-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-3 py-2 border rounded"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="auth-password">
+                {t('auth.password')}
+              </label>
+              <input
+                id="auth-password"
+                type="password"
+                required
+                minLength={6}
+                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full px-3 py-2 border rounded"
+              />
+            </div>
 
-            <form className="space-y-4" onSubmit={onSubmit}>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('auth.email')}</label>
-                <input
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3 py-2 border rounded"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('auth.password')}</label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-3 py-2 border rounded"
-                />
-              </div>
+            {error && <p className="text-sm text-red-600">{error}</p>}
+            {info && <p className="text-sm text-green-700">{info}</p>}
 
-              {error && <p className="text-sm text-red-600">{error}</p>}
-              {info && <p className="text-sm text-green-700">{info}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded"
+                disabled={busy}
+              >
+                {t('modal.cancel')}
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {busy ? t('auth.working') : mode === 'signin' ? t('auth.signIn') : t('auth.signUp')}
+              </button>
+            </div>
+          </form>
 
-              <div className="flex flex-wrap justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded"
-                  disabled={busy}
-                >
-                  {t('modal.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700 disabled:opacity-60"
-                >
-                  {busy
-                    ? t('auth.working')
-                    : mode === 'signin'
-                      ? t('auth.signIn')
-                      : t('auth.signUp')}
-                </button>
-              </div>
-            </form>
-
-            <button
-              type="button"
-              className="text-sm text-indigo-700 hover:underline"
-              onClick={() => {
-                setMode(mode === 'signin' ? 'signup' : 'signin');
-                setError(null);
-                setInfo(null);
-              }}
-            >
-              {mode === 'signin' ? t('auth.needAccount') : t('auth.haveAccount')}
-            </button>
-          </div>
-        </div>
+          <button
+            type="button"
+            className="text-sm text-indigo-700 hover:underline"
+            onClick={() => {
+              setMode(mode === 'signin' ? 'signup' : 'signin');
+              setError(null);
+              setInfo(null);
+            }}
+          >
+            {mode === 'signin' ? t('auth.needAccount') : t('auth.haveAccount')}
+          </button>
+        </Modal>
       )}
     </>
   );
