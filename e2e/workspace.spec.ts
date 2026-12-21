@@ -28,6 +28,7 @@ test('practice and edit keep the same piece', async ({ page }) => {
   await page.goto('/')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await expect(page.locator('.vf-stavenote')).toHaveCount(9)
+  await button('Playback settings').click()
   await page.getByLabel('Sing with').selectOption('1')
   await page.getByLabel('Speed').selectOption('0.75')
   await button('Next piece').click()
@@ -64,7 +65,12 @@ test('new exercise, undo, copy and save', async ({ page }) => {
   await page.getByRole('dialog').getByRole('textbox').first().fill('Morning')
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('heading', { name: 'Morning' })).toBeVisible()
+  await expect(button('Next piece')).toBeDisabled()
+  await button('Playback settings').click()
   await expect(page.getByLabel('Sing with')).toHaveCount(0)
+  await expect(page.getByLabel('Piano')).toBeVisible()
+  await expect(page.getByLabel('Speed')).toBeVisible()
+  await expect(button('Up a semitone')).toBeVisible()
 })
 
 test('auto play follows the score and stops on edit', async ({ page }) => {
@@ -92,7 +98,17 @@ for (const locale of ['en', 'uk'])
           fullPage: true,
         })
         expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-        if (!mode) await expect(page.locator('.play')).toBeInViewport()
+        if (!mode) {
+          await expect(page.locator('.play')).toBeInViewport()
+          const gear = page.locator('[aria-controls="playback-settings"]')
+          await expect(gear).toHaveAttribute('aria-expanded', 'false')
+          await gear.click()
+          await page.screenshot({
+            path: test.info().outputPath(locale + width + '-settings.png'),
+            fullPage: true,
+          })
+          await gear.click()
+        }
       }
     }
   })
@@ -100,17 +116,25 @@ for (const locale of ['en', 'uk'])
 test('practice link restores settings and custom edits export as JSON', async ({ page }) => {
   await page.goto('/')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Playback settings').click()
   await page.getByLabel('Sing with').selectOption('1')
   await page.getByLabel('Speed').selectOption('0.75')
+  await page.getByLabel('Piano').selectOption('1')
   await button('Up a semitone').click()
-  await page.getByRole('switch').click()
+  await page.getByRole('switch', { name: 'Auto play' }).click()
+  await page.getByRole('switch', { name: 'Pause to repeat' }).click()
   await button('Share').click()
   const url = await page.getByRole('textbox').inputValue()
   const student = await page.context().browser()!.newPage()
   await student.goto(url)
+  const gear = student.getByRole('button', { name: 'Playback settings' })
+  await expect(gear).toHaveAttribute('aria-expanded', 'false')
+  await gear.click()
+  await expect(student.getByLabel('Piano')).toHaveValue('1')
   await expect(student.getByLabel('Sing with')).toHaveValue('1')
   await expect(student.getByLabel('Speed')).toHaveValue('0.75')
-  await expect(student.getByRole('switch')).toBeChecked()
+  await expect(student.getByRole('switch', { name: 'Auto play' })).toBeChecked()
+  await expect(student.getByRole('switch', { name: 'Pause to repeat' })).toBeChecked()
   await expect(student.locator('.tag')).toHaveText('C♯4 – G♯4')
   await student.close()
   await page.keyboard.press('Escape')
@@ -139,6 +163,7 @@ test('notation handles long phrases, flats, and the full preset range', async ({
   await page.locator('#notes').fill('bb3 c d eb f g a bb')
   await expect(page.locator('.vf-stavenote')).toHaveCount(8)
   await page.getByRole('button', { name: 'Practice' }).click()
+  await page.getByRole('button', { name: 'Playback settings' }).click()
   await page.getByRole('button', { name: 'Up a semitone' }).click()
   await expect(page.locator('.tag')).toHaveText('B3 – B4')
 })
@@ -153,4 +178,126 @@ test('piano failure keeps the staff visible and offers a working retry', async (
   await page.unroute('https://tonejs.github.io/**', fail)
   await retry.click()
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 15000 })
+})
+
+test('keyboard access and piano selection survive rotation and navigation', async ({ page }) => {
+  const portrait = { width: 390, height: 844 }
+  await page.setViewportSize(portrait)
+  await page.goto('/')
+  const gear = page.getByRole('button', { name: 'Playback settings' })
+  const piano = page.getByLabel('Piano')
+  await gear.focus()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('switch')).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('Sing with')).toBeFocused()
+  await piano.selectOption('1')
+  const link = page.url()
+  await gear.press('Space')
+  await expect(piano).toBeHidden()
+  expect(page.url()).toBe(link)
+  await gear.click()
+  for (const viewport of [{ width: 844, height: 390 }, portrait]) {
+    await page.setViewportSize(viewport)
+    await expect(piano).toBeVisible()
+    await expect(piano).toHaveValue('1')
+    await expect(page.locator('.tag')).toHaveText('C4 – G4')
+  }
+  await page.getByRole('button', { name: 'Next piece' }).click()
+  await expect(piano).toBeVisible()
+  await expect(piano).toHaveValue('1')
+})
+
+test('toggling the panel keeps playback running until a setting changes', async ({ page }) => {
+  await page.goto('/')
+  const gear = page.getByRole('button', { name: 'Playback settings' })
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  const notes = page.locator('.vf-stavenote')
+  await expect(notes.nth(1)).toHaveClass(/sounding/)
+  await gear.click()
+  await gear.click()
+  await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
+  await expect(notes.nth(3)).toHaveClass(/sounding/)
+  await gear.click()
+  await page.getByLabel('Speed').selectOption('0.75')
+  await expect(page.locator('.sounding')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+})
+
+test('repeat turns match the preceding piece with a second on either side', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'currentExercise',
+      JSON.stringify({
+        name: 'Timing',
+        pieces: ['c d | e', 'c d e f g', 'c'].map((noteInput) => ({ noteInput })),
+      })
+    )
+    // Check scheduled audio times instead of measuring wall time between DOM updates.
+    const start = AudioBufferSourceNode.prototype.start
+    const attacks: number[] = []
+    Object.assign(window, { attacks })
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer && Math.abs(this.buffer.duration - 0.1) < 0.001) attacks.push(args[0] ?? 0)
+      start.apply(this, args)
+    }
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Playback settings' }).click()
+  const pause = page.getByRole('switch', { name: 'Pause to repeat' })
+  await expect(pause).not.toBeChecked()
+  await pause.click()
+  await page.getByRole('switch', { name: 'Auto play' }).click()
+  await page.getByLabel('Speed').selectOption('2')
+  const play = page.getByRole('button', { name: 'Play', exact: true })
+  // Capture short transitions in the browser so polling cannot skip a gap.
+  await page.evaluate(() => {
+    const phases: string[] = []
+    Object.assign(window, { phases })
+    new MutationObserver(() => {
+      const piece = document.querySelector('article h2')?.textContent
+      const cue = document.querySelector('.repeat-cue')?.textContent
+      const phase = piece + ' ' + (document.querySelector('.sounding') ? 'playing' : cue || 'quiet')
+      if (phases[phases.length - 1] !== phase) phases.push(phase)
+    }).observe(document.querySelector('article')!, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    })
+  })
+  await play.click()
+  await expect(page.getByRole('heading', { name: 'Piece 3' })).toBeVisible({ timeout: 12000 })
+  await expect(play).toBeVisible()
+  const phases = await page.evaluate(() => (window as Window & { phases: string[] }).phases)
+  expect(phases.slice(phases.indexOf('Piece 1 playing'))).toEqual([
+    'Piece 1 playing',
+    'Piece 1 quiet',
+    'Piece 1 Your turn',
+    'Piece 1 quiet',
+    'Piece 2 playing',
+    'Piece 2 quiet',
+    'Piece 2 Your turn',
+    'Piece 2 quiet',
+    'Piece 3 playing',
+    'Piece 3 quiet',
+  ])
+  const times = await page.evaluate(() => (window as Window & { attacks: number[] }).attacks)
+  expect(times).toHaveLength(9)
+  // 3 and 5 pitches at 0.3 seconds per pitch, each followed by 1s + an equal silent turn + 1s.
+  expect(times[3] - times[0]).toBeCloseTo(3.8, 2)
+  expect(times[8] - times[3]).toBeCloseTo(5, 2)
+})
+
+test('Stop during a repeat cancels the upcoming piece', async ({ page }) => {
+  await page.goto('/#exercise=1-2-3-4-5-4-3-2-1&speed=2&autoPlay=1&pauseToRepeat=1')
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(page.getByText('Your turn', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await expect(page.getByText('Your turn', { exact: true })).toHaveCount(0)
+  await page.waitForTimeout(4000)
+  await expect(page.getByRole('heading', { name: 'Piece 1' })).toBeVisible()
+  await expect(page.locator('.sounding')).toHaveCount(0)
 })

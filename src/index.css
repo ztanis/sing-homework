@@ -311,9 +311,29 @@ article.card {
   color: #716b82;
 }
 .transport {
-  justify-content: center;
+  display: grid;
+  grid-template-columns: 1fr 44px auto 44px 1fr;
+  align-items: center;
   gap: 22px;
-  margin: 2px 0 22px;
+  margin-top: 2px;
+}
+.transport > :first-child {
+  grid-column: 2;
+}
+.settings-toggle {
+  justify-self: end;
+  color: var(--muted);
+}
+.settings-toggle svg {
+  width: 24px;
+  height: 24px;
+}
+.settings-toggle[aria-expanded='true'] {
+  background: #f0edff;
+  color: var(--accent);
+}
+.settings[hidden] {
+  display: none;
 }
 .play {
   min-width: 142px;
@@ -323,11 +343,12 @@ article.card {
 }
 .settings {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 14px;
   border-top: 1px solid #eeeaf1;
   padding-top: 20px;
-  margin-top: auto;
+  margin-top: 20px;
 }
 .settings > *,
 .mobile-piano {
@@ -335,6 +356,21 @@ article.card {
   font-size: 13px;
   color: var(--muted);
   flex: 0 1 152px;
+}
+.settings > .repeat-option {
+  flex-basis: 100%;
+  grid-column: 1 / -1;
+}
+.repeat-option button {
+  color: var(--ink);
+  font-weight: 550;
+}
+.repeat-option p {
+  font-size: 13px;
+}
+.repeat-cue {
+  color: var(--accent);
+  font-size: 14px;
 }
 .settings select,
 .stepper {
@@ -520,8 +556,7 @@ article.card {
     gap: 6px;
   }
   .action span,
-  nav svg,
-  .settings > label:last-child {
+  nav svg {
     display: none;
   }
   .action b,
@@ -586,14 +621,15 @@ article.card {
     max-height: 34vh;
   }
   .transport {
-    margin: 12px 0 18px;
-    gap: 12px;
+    margin-top: 12px;
+    gap: 8px;
   }
   .settings {
     padding-top: 14px;
     gap: 10px;
   }
-  .sing {
+  .sing,
+  .settings > .piano {
     grid-column: span 2;
   }
   .settings select,
@@ -636,8 +672,20 @@ article.card {
     font-size: 12px;
     padding: 0 4px;
   }
+  .transport {
+    grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
+    gap: 4px;
+  }
+  .transport > :first-child {
+    grid-column: 1;
+  }
   .play {
-    min-width: 120px;
+    justify-self: center;
+    min-width: min(120px, 100%);
+    max-width: 100%;
+    font-size: 15px;
+    padding: 4px;
+    gap: 4px;
   }
 }
 @media (min-width: 1101px) {

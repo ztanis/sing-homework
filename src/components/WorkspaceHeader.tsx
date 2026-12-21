@@ -67,7 +67,7 @@ export function WorkspaceHeader({
           <option value="uk">UA</option>
         </select>
         <AuthPanel />
-        <div className="mobile-piano">{piano}</div>
+        {editing && <div className="mobile-piano">{piano}</div>}
       </div>
       <nav>
         <button

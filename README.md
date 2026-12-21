@@ -13,10 +13,11 @@ A student may remember the warm-up from a lesson but forget the starting pitch, 
 ## Try a warm-up
 
 1. Open **Exercises** and choose **Five-note scale** (1-2-3-4-5-4-3-2-1).
-2. In **Practice**, under **Sing with**, choose **Lip roll** to practice the melody with a lip roll.
+2. In **Practice**, select the **Playback settings** gear to the right of **Next**. Choose **Sing with → Lip roll**.
 3. Press **Play** on **Piece 1**. Listen once, then sing along. Try **0.75×** if you need more time between notes.
-4. Use **Transpose** to move the exercise up or down in semitones. To hear a lower piano reference while keeping the written notes unchanged, choose **Piano → Octave lower**. On a phone, open the top menu to find **Piano**.
+4. Use **Transpose** to move the exercise up or down in semitones. To hear a lower piano reference while keeping the written notes unchanged, choose **Piano → Octave lower**. Select the gear again to hide the settings without interrupting playback.
 5. Turn on **Auto play** to continue through the remaining pieces hands-free.
+6. To sing each piece on your own, enable **Pause to repeat** in **Playback settings**. After one second, **Your turn** appears for the full length of the piece. The next piece starts one second after the cue disappears.
 
 ## Create an exercise
 

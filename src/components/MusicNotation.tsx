@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BackwardIcon, ForwardIcon, PlayIcon, StopIcon } from '@heroicons/react/24/solid'
-import { MinusIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { Cog6ToothIcon, MinusIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { useI18n } from '../i18n'
 import { blankPiece, content, download, normalize, presets, range, readPiece, transpose } from '../lib/music'
 import type { Exercise, Piece } from '../types/exercise'
 import { Score } from './Score'
 import { Modal } from './Modal'
 import { WorkspaceHeader, Banner, Wave } from './WorkspaceHeader'
-import { usePlayer } from './usePlayer'
+import { beatDuration, usePlayer } from './usePlayer'
 import { useExercises } from './useExercises'
 
 type Panel = 'library' | 'save' | 'details' | 'copy' | 'share' | 'delete' | 'help' | 'variants' | 'replace'
@@ -23,6 +23,7 @@ function settings(hash: URLSearchParams, exercise: Exercise) {
     shift: Number.isInteger(shift) && Math.abs(shift) <= 12 ? shift : 0,
     speed: speeds.includes(speed) ? speed : 1,
     auto: hash.get('autoPlay') === '1',
+    pauseToRepeat: hash.get('pauseToRepeat') === '1',
     lower: hash.get('octaveLower') === '1',
   }
 }
@@ -42,8 +43,9 @@ export default function MusicNotation() {
     return linked(initial) ?? (stored ? normalize(JSON.parse(stored), t('app.newExercise')) : presets[0])
   })
   const [prefs, setPrefs] = useState(() => settings(initial, exercise))
-  const { speed, lower, auto, shift, variant } = prefs
+  const { speed, lower, auto, pauseToRepeat, shift, variant } = prefs
   const [editing, setEditing] = useState(() => !exercise.pieces[0].noteInput.trim())
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [index, setIndex] = useState(0)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [query, setQuery] = useState('')
@@ -111,6 +113,7 @@ export default function MusicNotation() {
       setPrefs(hash ? settings(hash, next) : { ...prefs, variant: -1 })
       setIndex(0)
       setEditing(edit)
+      setSettingsOpen(false)
       setNewVariant('')
       setUndo(undefined)
       close()
@@ -136,11 +139,12 @@ export default function MusicNotation() {
       if (speed !== 1) params.set('speed', String(speed))
       if (shift) params.set('transpose', String(shift))
       if (auto) params.set('autoPlay', '1')
+      if (pauseToRepeat) params.set('pauseToRepeat', '1')
       if (lower) params.set('octaveLower', '1')
     }
     const hash = shareable ? '#' + params.toString() : ''
     if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash)
-  }, [exercise, shareable, variant, speed, shift, auto, lower, panel])
+  }, [exercise, shareable, variant, speed, shift, auto, pauseToRepeat, lower, panel])
   useEffect(() => {
     function navigate() {
       const hash = new URLSearchParams(location.hash.slice(1))
@@ -250,7 +254,7 @@ export default function MusicNotation() {
     }
   }
   const piano = (
-    <label>
+    <label className="piano">
       {t('piano')}
       <select value={Number(lower)} onChange={(e) => updatePrefs({ lower: e.target.value === '1' })}>
         <option value="0">{t('written')}</option>
@@ -268,8 +272,7 @@ export default function MusicNotation() {
         const queue = scores.slice(index, auto && !editing ? undefined : index + 1)
         void player.play(
           queue.map((s) => s.pitches),
-          speed,
-          lower,
+          prefs,
           (i) => setIndex(index + i)
         )
       }}
@@ -339,7 +342,7 @@ export default function MusicNotation() {
               <p>{editing ? t('live') : `${index + 1} ${t('of')} ${pieces.length}`}</p>
             </div>
             {playable ? (
-              <Score notes={score.notes} lyrics={score.lyrics} beat={player.beat} />
+              <Score notes={score.notes} lyrics={score.lyrics} beat={player.repeating ? -1 : player.beat} />
             ) : (
               <p className="empty" role="status">
                 {score.invalid >= 0
@@ -416,10 +419,13 @@ export default function MusicNotation() {
                   />
                 </div>
                 <div className="row times">
-                  <span>{time((Math.max(0, player.beat) * 0.6) / speed)}</span>
-                  {time((score.pitches.length * 0.6) / speed)}
+                  <span>{time(Math.max(0, player.beat) * beatDuration(speed))}</span>
+                  <strong className="repeat-cue" role="status">
+                    {player.repeating && t('yourTurn')}
+                  </strong>
+                  {time(score.pitches.length * beatDuration(speed))}
                 </div>
-                <div className="transport pair">
+                <div className="transport">
                   <button
                     className="icon"
                     aria-label={t('prev')}
@@ -437,8 +443,18 @@ export default function MusicNotation() {
                   >
                     <ForwardIcon />
                   </button>
+                  <button
+                    className="icon settings-toggle"
+                    aria-label={t('playbackSettings')}
+                    title={t('playbackSettings')}
+                    aria-expanded={settingsOpen}
+                    aria-controls="playback-settings"
+                    onClick={() => setSettingsOpen((open) => !open)}
+                  >
+                    <Cog6ToothIcon />
+                  </button>
                 </div>
-                <div className="settings">
+                <div id="playback-settings" className="settings" hidden={!settingsOpen}>
                   {variants && (
                     <label className="sing">
                       {t('sing')}
@@ -493,6 +509,19 @@ export default function MusicNotation() {
                     </div>
                   </div>
                   {piano}
+                  <div className="repeat-option">
+                    <button
+                      className="pair toggle"
+                      role="switch"
+                      aria-checked={pauseToRepeat}
+                      aria-describedby="repeat-hint"
+                      onClick={() => updatePrefs({ pauseToRepeat: !pauseToRepeat })}
+                    >
+                      {t('pauseToRepeat')}
+                      <span />
+                    </button>
+                    <p id="repeat-hint">{t('repeatHint')}</p>
+                  </div>
                 </div>
               </>
             )}
