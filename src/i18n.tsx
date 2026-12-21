@@ -26,16 +26,35 @@ const translations: Record<Locale, Record<string, string>> = {
     'exercise.list.title': 'Exercises',
     'exercise.tag.preset': 'Preset',
     'exercise.tag.memory': 'In memory',
+    'exercise.tag.cloud': 'Cloud',
     'exercise.delete': 'Delete',
 
     'exercise.typeInfo.aria': 'Exercise type info',
-    'exercise.typeInfo.title': 'Preset vs In memory',
+    'exercise.typeInfo.title': 'Preset vs In memory vs Cloud',
     'exercise.typeInfo.preset': 'Preset exercises are predefined and shipped with the app.',
     'exercise.typeInfo.memory':
       'In memory exercises are created/edited by you in the browser. They are not guaranteed to persist and can be lost if browser data is cleared. We recommend using Export to keep a copy.',
+    'exercise.typeInfo.cloud':
+      'Cloud exercises are saved to your account in Supabase and sync across devices when you sign in.',
 
     'exercise.export': 'Export',
     'exercise.save': 'Save Exercise',
+
+    'auth.signIn': 'Sign in',
+    'auth.signUp': 'Sign up',
+    'auth.signOut': 'Sign out',
+    'auth.signInTitle': 'Sign in',
+    'auth.signUpTitle': 'Create account',
+    'auth.email': 'Email',
+    'auth.password': 'Password',
+    'auth.needAccount': 'Need an account? Sign up',
+    'auth.haveAccount': 'Already have an account? Sign in',
+    'auth.checkEmail': 'Check your email to confirm your account, then sign in.',
+    'auth.loading': 'Auth…',
+    'auth.working': 'Working…',
+    'auth.error': 'Something went wrong',
+    'auth.notConfigured': 'Supabase env not set',
+    'auth.saveHint': 'Sign in to save exercises to the cloud. Unsigned saves stay in this browser only.',
 
     'help.title': 'How to Write Notation',
     'help.notesFormat.title': 'Notes Format:',
@@ -129,16 +148,35 @@ const translations: Record<Locale, Record<string, string>> = {
     'exercise.list.title': 'Вправи',
     'exercise.tag.preset': 'Шаблон',
     'exercise.tag.memory': 'У памʼяті',
+    'exercise.tag.cloud': 'Хмара',
     'exercise.delete': 'Видалити',
 
     'exercise.typeInfo.aria': 'Інформація про тип вправи',
-    'exercise.typeInfo.title': 'Шаблон vs У памʼяті',
+    'exercise.typeInfo.title': 'Шаблон vs У памʼяті vs Хмара',
     'exercise.typeInfo.preset': 'Шаблонні вправи визначені заздалегідь і постачаються разом із застосунком.',
     'exercise.typeInfo.memory':
       'Вправи «у памʼяті» створюються/редагуються у браузері. Їх не гарантовано зберігати назавжди — дані можуть зникнути, якщо очистити дані браузера. Рекомендуємо використовувати «Експорт», щоб зберегти копію.',
+    'exercise.typeInfo.cloud':
+      'Хмарні вправи зберігаються у вашому акаунті Supabase і синхронізуються між пристроями після входу.',
 
     'exercise.export': 'Експорт',
     'exercise.save': 'Зберегти вправу',
+
+    'auth.signIn': 'Увійти',
+    'auth.signUp': 'Зареєструватися',
+    'auth.signOut': 'Вийти',
+    'auth.signInTitle': 'Вхід',
+    'auth.signUpTitle': 'Створити акаунт',
+    'auth.email': 'Email',
+    'auth.password': 'Пароль',
+    'auth.needAccount': 'Немає акаунта? Зареєструватися',
+    'auth.haveAccount': 'Вже є акаунт? Увійти',
+    'auth.checkEmail': 'Перевірте email, щоб підтвердити акаунт, потім увійдіть.',
+    'auth.loading': 'Авторизація…',
+    'auth.working': 'Зачекайте…',
+    'auth.error': 'Щось пішло не так',
+    'auth.notConfigured': 'Не налаштовано Supabase env',
+    'auth.saveHint': 'Увійдіть, щоб зберігати вправи в хмарі. Без входу вони лишаються лише в цьому браузері.',
 
     'help.title': 'Як писати нотацію',
     'help.notesFormat.title': 'Формат нот:',

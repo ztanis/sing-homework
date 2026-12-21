@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import MusicNotation, { type MusicNotationHandle } from './components/MusicNotation'
+import { AuthPanel } from './components/AuthPanel'
 import { useI18n } from './i18n'
 
 function App() {
@@ -10,9 +11,10 @@ function App() {
   return (
     <div className="min-h-screen bg-gray-100 p-8">
       <div className="max-w-4xl mx-auto">
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center justify-between mb-8 gap-4 flex-wrap">
           <h1 className="text-3xl font-bold">{t('app.title')}</h1>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 flex-wrap">
+            <AuthPanel />
             <div className="flex items-center gap-2">
               <span className="text-sm text-gray-700">{t('app.language')}</span>
               <select

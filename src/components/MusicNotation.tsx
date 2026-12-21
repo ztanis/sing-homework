@@ -2,31 +2,17 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { Factory, Annotation, BarlineType, Accidental } from 'vexflow';
 import * as Tone from 'tone';
 import { InformationCircleIcon } from '@heroicons/react/24/outline';
+import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n';
-
-type ExerciseSource = 'preset' | 'memory';
-
-interface Piece {
-  id: number;
-  noteInput: string;
-  lyricsInput: string;
-}
+import { deleteUserExercise, fetchUserExercises, isUuid, upsertUserExercise } from '../lib/exercisesApi';
+import { formatSupabaseError } from '../lib/errors';
+import type { Exercise, Piece } from '../types/exercise';
 
 type DerivedPiece = Piece & {
   notes: string[];
   lyrics: string[]; // aligned to notes indices (incl. bars)
   error?: string;
 };
-
-interface Exercise {
-  id: string;
-  name: string;
-  description?: string;
-  variants?: string[];
-  pieces: Piece[];
-  createdAt: number;
-  source?: ExerciseSource;
-}
 
 export type MusicNotationHandle = {
   toggleMenu: () => void;
@@ -43,6 +29,9 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
   ref,
 ) {
   const { t } = useI18n();
+  const { user } = useAuth();
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [cloudError, setCloudError] = useState<string | null>(null);
   const presetModules = import.meta.glob('../exercises/presets/*.json', { eager: true }) as Record<
     string,
     { default: any }
@@ -124,8 +113,52 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
     const saved = localStorage.getItem('exercises');
     const parsed = saved ? JSON.parse(saved) : [];
     if (!Array.isArray(parsed)) return [];
-    return parsed.map((e: any) => ({ ...e, source: e?.source === 'preset' ? 'preset' : 'memory' }));
+    return parsed.map((e: any) => ({
+      ...e,
+      source: e?.source === 'preset' ? 'preset' : e?.source === 'cloud' ? 'cloud' : 'memory',
+    }));
   });
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function syncExercises() {
+      if (!user) {
+        const saved = localStorage.getItem('exercises');
+        const parsed = saved ? JSON.parse(saved) : [];
+        if (!cancelled) {
+          setExercises(
+            Array.isArray(parsed)
+              ? parsed.map((e: any) => ({
+                  ...e,
+                  source: e?.source === 'preset' ? 'preset' : e?.source === 'cloud' ? 'cloud' : 'memory',
+                }))
+              : [],
+          );
+          setCloudError(null);
+        }
+        return;
+      }
+
+      try {
+        setCloudBusy(true);
+        setCloudError(null);
+        const cloud = await fetchUserExercises();
+        if (!cancelled) setExercises(cloud);
+      } catch (err) {
+        if (!cancelled) {
+          setCloudError(formatSupabaseError(err));
+        }
+      } finally {
+        if (!cancelled) setCloudBusy(false);
+      }
+    }
+
+    void syncExercises();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
   const [currentExercise, setCurrentExercise] = useState<Exercise>(() => {
     const hashInfo = parseHash();
     if (hashInfo?.slug) {
@@ -310,7 +343,7 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
     const variants = normalizeVariants(e?.variants);
     const id = typeof e?.id === 'string' ? e.id : Date.now().toString();
     const createdAt = typeof e?.createdAt === 'number' ? e.createdAt : Date.now();
-    const source = e?.source === 'preset' ? 'preset' : 'memory';
+    const source = e?.source === 'preset' ? 'preset' : e?.source === 'cloud' ? 'cloud' : 'memory';
     const piecesRaw = Array.isArray(e?.pieces) ? e.pieces : [];
 
     const pieces: Piece[] = piecesRaw.map((p: any, idx: number) => {
@@ -712,29 +745,54 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
     setShowSaveModal(true);
   };
 
-  const confirmSaveExercise = () => {
+  const confirmSaveExercise = async () => {
     if (!exerciseName.trim()) return;
 
     const savingFromPreset = currentExercise.source === 'preset' || currentExercise.id.startsWith('preset:');
-    const updatedExercise = {
+    const nextId = savingFromPreset ? Date.now().toString() : (currentExercise.id || Date.now().toString());
+    const draft: Exercise = {
       ...currentExercise,
       name: exerciseName.trim(),
       description: exerciseDescription.trim() || undefined,
-      id: savingFromPreset ? Date.now().toString() : (currentExercise.id || Date.now().toString()),
+      id: nextId,
       createdAt: savingFromPreset ? Date.now() : (currentExercise.createdAt || Date.now()),
-      source: 'memory' as const
+      source: user && !savingFromPreset && isUuid(nextId) && currentExercise.source === 'cloud'
+        ? 'cloud'
+        : 'memory',
     };
 
+    if (user) {
+      try {
+        setCloudBusy(true);
+        setCloudError(null);
+        const saved = await upsertUserExercise(user.id, draft);
+        setExercises(prev => {
+          const filtered = prev.filter(e => e.id !== draft.id && e.id !== saved.id);
+          return [...filtered, saved].sort((a, b) => b.createdAt - a.createdAt);
+        });
+        setCurrentExercise(saved);
+        setShowSaveModal(false);
+      } catch (err) {
+        setCloudError(formatSupabaseError(err));
+      } finally {
+        setCloudBusy(false);
+      }
+      return;
+    }
+
     setExercises(prev => {
-      const filtered = prev.filter(e => e.id !== updatedExercise.id);
-      return [...filtered, updatedExercise].sort((a, b) => b.createdAt - a.createdAt);
+      const filtered = prev.filter(e => e.id !== draft.id);
+      return [...filtered, draft].sort((a, b) => b.createdAt - a.createdAt);
     });
-    setCurrentExercise(updatedExercise);
+    setCurrentExercise(draft);
     setShowSaveModal(false);
   };
 
   const loadExercise = (exercise: Exercise) => {
-    setCurrentExercise({ ...exercise, source: exercise.source === 'preset' ? 'preset' : 'memory' });
+    setCurrentExercise({
+      ...exercise,
+      source: exercise.source === 'preset' ? 'preset' : exercise.source === 'cloud' ? 'cloud' : 'memory',
+    });
     setActiveVariant(null);
     setShowMenuWithNotify(false);
   };
@@ -744,8 +802,16 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
     setShowDeleteModal(true);
   };
 
-  const confirmDeleteExercise = () => {
-    if (exerciseToDelete) {
+  const confirmDeleteExercise = async () => {
+    if (!exerciseToDelete) return;
+
+    try {
+      if (user && isUuid(exerciseToDelete)) {
+        setCloudBusy(true);
+        setCloudError(null);
+        await deleteUserExercise(exerciseToDelete);
+      }
+
       setExercises(prev => prev.filter(e => e.id !== exerciseToDelete));
       if (currentExercise.id === exerciseToDelete) {
         setCurrentExercise({
@@ -757,11 +823,16 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
             noteInput: '',
             lyricsInput: '',
           }],
-          createdAt: Date.now()
+          createdAt: Date.now(),
+          source: 'memory',
         });
       }
       setShowDeleteModal(false);
       setExerciseToDelete(null);
+    } catch (err) {
+      setCloudError(formatSupabaseError(err));
+    } finally {
+      setCloudBusy(false);
     }
   };
 
@@ -1013,12 +1084,15 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
       {showMenu && (
         <div className="bg-white p-4 rounded-lg shadow-lg border">
           <h3 className="text-lg font-semibold mb-4">{t('exercise.list.title')}</h3>
+          {cloudBusy && <p className="text-sm text-gray-500 mb-2">{t('auth.working')}</p>}
+          {cloudError && <p className="text-sm text-red-600 mb-2">{cloudError}</p>}
           <div className="space-y-2">
             {[
               ...presetExercises.sort((a, b) => a.name.localeCompare(b.name)),
-              ...exercises.map(e => ({ ...e, source: 'memory' as const })),
+              ...exercises,
             ].map(exercise => {
               const isPreset = exercise.source === 'preset' || exercise.id.startsWith('preset:');
+              const isCloud = exercise.source === 'cloud';
               return (
                 <div key={exercise.id} className="flex justify-between items-center p-2 hover:bg-gray-50 rounded gap-3">
                   <button
@@ -1030,10 +1104,16 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
                       className={`text-xs font-semibold px-2 py-0.5 rounded border ${
                         isPreset
                           ? 'bg-purple-50 text-purple-700 border-purple-200'
-                          : 'bg-gray-50 text-gray-700 border-gray-200'
+                          : isCloud
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-gray-50 text-gray-700 border-gray-200'
                       }`}
                     >
-                      {isPreset ? t('exercise.tag.preset') : t('exercise.tag.memory')}
+                      {isPreset
+                        ? t('exercise.tag.preset')
+                        : isCloud
+                          ? t('exercise.tag.cloud')
+                          : t('exercise.tag.memory')}
                     </span>
                   </button>
                   {!isPreset && (
@@ -1059,12 +1139,16 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
               className={`text-xs font-semibold px-2 py-0.5 rounded border ${
                 (currentExercise.source === 'preset' || currentExercise.id.startsWith('preset:'))
                   ? 'bg-purple-50 text-purple-700 border-purple-200'
-                  : 'bg-gray-50 text-gray-700 border-gray-200'
+                  : currentExercise.source === 'cloud'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-gray-50 text-gray-700 border-gray-200'
               }`}
             >
               {(currentExercise.source === 'preset' || currentExercise.id.startsWith('preset:'))
                 ? t('exercise.tag.preset')
-                : t('exercise.tag.memory')}
+                : currentExercise.source === 'cloud'
+                  ? t('exercise.tag.cloud')
+                  : t('exercise.tag.memory')}
             </span>
             <div className="relative group">
               <button
@@ -1081,6 +1165,8 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
                     <strong>{t('exercise.tag.preset')}</strong> {t('exercise.typeInfo.preset')}
                     <br />
                     <strong>{t('exercise.tag.memory')}</strong> {t('exercise.typeInfo.memory')}
+                    <br />
+                    <strong>{t('exercise.tag.cloud')}</strong> {t('exercise.typeInfo.cloud')}
                   </div>
                 </div>
               </div>
@@ -1102,6 +1188,12 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
           </button>
         </div>
       </div>
+      {cloudError && !showMenu && (
+        <p className="text-sm text-red-600">{cloudError}</p>
+      )}
+      {!user && (
+        <p className="text-sm text-gray-600">{t('auth.saveHint')}</p>
+      )}
 
       {/* Collapsible Help Section */}
       <div className="bg-blue-50 rounded-lg border border-blue-200">
@@ -1539,18 +1631,21 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
                   placeholder={t('modal.save.descriptionPlaceholder')}
                 />
               </div>
+              {cloudError && <p className="text-sm text-red-600">{cloudError}</p>}
               <div className="flex justify-end space-x-2">
                 <button
                   onClick={() => setShowSaveModal(false)}
-                  className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
+                  disabled={cloudBusy}
+                  className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700 disabled:opacity-60"
                 >
                   {t('modal.cancel')}
                 </button>
                 <button
-                  onClick={confirmSaveExercise}
-                  className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                  onClick={() => void confirmSaveExercise()}
+                  disabled={cloudBusy}
+                  className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-60"
                 >
-                  {t('modal.save.save')}
+                  {cloudBusy ? t('auth.working') : t('modal.save.save')}
                 </button>
               </div>
             </div>
@@ -1567,15 +1662,17 @@ const MusicNotation = forwardRef<MusicNotationHandle, MusicNotationProps>(functi
             <div className="flex justify-end space-x-2">
               <button
                 onClick={() => setShowDeleteModal(false)}
-                className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
+                disabled={cloudBusy}
+                className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700 disabled:opacity-60"
               >
                 {t('modal.cancel')}
               </button>
               <button
-                onClick={confirmDeleteExercise}
-                className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
+                onClick={() => void confirmDeleteExercise()}
+                disabled={cloudBusy}
+                className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-60"
               >
-                {t('modal.delete.delete')}
+                {cloudBusy ? t('auth.working') : t('modal.delete.delete')}
               </button>
             </div>
           </div>
