@@ -4,9 +4,9 @@ import { Lists } from './Lists'
 import type { PracticeList } from '../lib/lists'
 import { Variations, Guidance, useCopy } from './Variations'
 import { choices, selected, syllables, label } from '../lib/variations'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackwardIcon, ForwardIcon, PlayIcon, StopIcon } from '@heroicons/react/24/solid'
-import { Cog6ToothIcon, MinusIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { Cog6ToothIcon, MicrophoneIcon, MinusIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { useI18n } from '../i18n'
 import { blankPiece, content, download, normalize, range, readPiece, transpose } from '../lib/music'
 import { localizePreset, presetNames, presetsFor } from '../lib/presets'
@@ -14,6 +14,7 @@ import { fetchSharedExercise } from '../lib/exercisesApi'
 import type { Exercise, Piece } from '../types/exercise'
 import { Score } from './Score'
 import { PitchHistory, usePitchHistory } from './PitchHistory'
+import { MicTest } from './MicTest'
 import { Modal } from './Modal'
 import { Wave } from './Wave'
 import { WorkspaceHeader, Banner } from './WorkspaceHeader'
@@ -28,6 +29,7 @@ type Panel =
   | 'copy'
   | 'share'
   | 'delete'
+  | 'mic'
   | 'help'
   | 'variants'
   | 'replace'
@@ -43,6 +45,7 @@ function settings(hash: URLSearchParams, exercise: Exercise) {
     speed: speeds.includes(speed) ? speed : 1,
     auto: hash.get('autoPlay') === '1',
     pauseToRepeat: hash.get('pauseToRepeat') === '1',
+    pitchDetection: hash.get('pitchDetection') !== '0',
     lower: hash.get('octaveLower') === '1',
   }
 }
@@ -87,7 +90,7 @@ export default function MusicNotation() {
   })
   const exercise = useMemo(() => localizePreset(working, locale), [working, locale])
   const [prefs, setPrefs] = useState(() => settings(initial, exercise))
-  const { speed, lower, auto, pauseToRepeat, shift, variant } = prefs
+  const { speed, lower, auto, pauseToRepeat, pitchDetection, shift, variant } = prefs
   const [editing, setEditing] = useState(() => !exercise.pieces[0].noteInput.trim())
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [index, setIndex] = useState(0)
@@ -195,11 +198,11 @@ export default function MusicNotation() {
   const score = scores[index]
   const playable = score.pitches.length > 0
   const nextId = Math.max(...pieces.map((p) => p.id)) + 1
-  const close = () => {
+  const close = useCallback(() => {
     setPanel(null)
     pending.current = undefined
     setMessage('')
-  }
+  }, [])
   const open = (next: Panel) => {
     player.stop()
     setMessage('')
@@ -277,6 +280,7 @@ export default function MusicNotation() {
     if (shift) params.set('transpose', String(shift))
     if (auto) params.set('autoPlay', '1')
     if (pauseToRepeat) params.set('pauseToRepeat', '1')
+    if (pauseToRepeat && !pitchDetection) params.set('pitchDetection', '0')
     if (lower) params.set('octaveLower', '1')
     practiceUrl.hash = params.toString()
   } else practiceUrl.hash = ''
@@ -445,7 +449,7 @@ export default function MusicNotation() {
         const queue = scores.slice(index, playSequence ? undefined : index + 1)
         void player.play(
           queue.map((s) => s.pitches),
-          { speed, lower, pauseToRepeat: playSequence && pauseToRepeat },
+          { speed, lower, pauseToRepeat: playSequence && pauseToRepeat, pitchDetection },
           (i) => setIndex(index + i),
           (i) => pitchHistory.start(exercise.name, index + i + 1, queue[i].pitches)
         )
@@ -769,21 +773,42 @@ export default function MusicNotation() {
                     </div>
                   </div>
                   {piano}
-                  {auto && (
-                    <div className="repeat-option">
-                      <button
-                        className="pair toggle"
-                        role="switch"
-                        aria-checked={pauseToRepeat}
-                        aria-describedby="repeat-hint"
-                        onClick={() => updatePrefs({ pauseToRepeat: !pauseToRepeat })}
-                      >
-                        {t('pauseToRepeat')}
-                        <span />
-                      </button>
-                      <p id="repeat-hint">{t('repeatHint')}</p>
-                    </div>
-                  )}
+                  <div className="practice-options">
+                    {auto && (
+                      <>
+                        <button
+                          className="pair toggle"
+                          role="switch"
+                          aria-checked={pauseToRepeat}
+                          aria-describedby="repeat-hint"
+                          onClick={() => updatePrefs({ pauseToRepeat: !pauseToRepeat, pitchDetection: true })}
+                        >
+                          {t('pauseToRepeat')}
+                          <span />
+                        </button>
+                        <button
+                          className="pair toggle"
+                          role="switch"
+                          disabled={!pauseToRepeat}
+                          aria-checked={pauseToRepeat && pitchDetection}
+                          aria-describedby="repeat-hint"
+                          onClick={() => updatePrefs({ pitchDetection: !pitchDetection })}
+                        >
+                          {t('pitchDetection')}
+                          <span />
+                        </button>
+                      </>
+                    )}
+                    <button className="btn mic-test" onClick={() => open('mic')} disabled={player.playing}>
+                      <MicrophoneIcon aria-hidden="true" />
+                      {t('micTest')}
+                    </button>
+                    {auto && (
+                      <p id="repeat-hint">
+                        {t('repeatHint')} <strong>{t('pitchWarning')}</strong> {t('pitchOffHint')}
+                      </p>
+                    )}
+                  </div>
                 </div>
                 <PitchHistory
                   attempts={pitchHistory.attempts}
@@ -1158,6 +1183,7 @@ export default function MusicNotation() {
           )}
         </Modal>
       )}
+      {panel === 'mic' && <MicTest close={close} />}
       {panel === 'help' && (
         <Modal title={t('help.title')} close={close}>
           {[

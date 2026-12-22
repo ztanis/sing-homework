@@ -349,10 +349,10 @@ article.card {
   font-size: 17px;
 }
 .settings {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 14px;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
   border-top: 1px solid #eeeaf1;
   padding-top: 20px;
   margin-top: 20px;
@@ -362,18 +362,49 @@ article.card {
   min-width: 0;
   font-size: 13px;
   color: var(--muted);
-  flex: 0 1 152px;
 }
-.settings > .repeat-option {
-  flex-basis: 100%;
+.practice-options {
   grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 24px;
+  align-items: center;
 }
-.repeat-option button {
+.practice-options .toggle {
   color: var(--ink);
   font-weight: 550;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  text-align: left;
 }
-.repeat-option p {
-  font-size: 13px;
+.practice-options .toggle span {
+  flex-shrink: 0;
+}
+.practice-options .mic-test {
+  grid-column: -2 / -1;
+  color: var(--accent);
+  padding: 0 6px;
+  white-space: nowrap;
+}
+#repeat-hint {
+  grid-column: 1 / -1;
+}
+@container (max-width: 680px) {
+  .practice-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+  .practice-options .mic-test {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+}
+@container (max-width: 440px) {
+  .practice-options .toggle {
+    flex-direction: column-reverse;
+    gap: 6px;
+    text-align: center;
+  }
 }
 .repeat-cue {
   color: var(--accent);
@@ -520,10 +551,7 @@ article.card {
     grid-template-columns: 1fr 240px;
     gap: 14px;
   }
-  .settings {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+
 }
 @media (max-width: 900px) {
   .workspace {
@@ -632,6 +660,7 @@ article.card {
     gap: 8px;
   }
   .settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     padding-top: 14px;
     gap: 10px;
   }

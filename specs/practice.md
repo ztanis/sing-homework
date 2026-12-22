@@ -41,24 +41,29 @@ Opening or closing the panel keeps playback and the current values intact. The p
 | Transpose | 0 | Move the score, displayed ranges and playback by up to 12 semitones either way. Press the number to reset. |
 | Piano | As written | Octave lower plays the piano one octave below the written score. |
 | Auto play | Off | Continue from the selected piece through the remaining sequence. |
-| Pause to repeat | Off | Visible only while Auto play is enabled. The hint explains that pitch detection is experimental and may be inaccurate. Allow one second before and one second after a silent turn as long as the preceding piece. |
+| Pause to repeat | Off | Visible only while Auto play is enabled. Allow one second before and one second after a silent turn as long as the preceding piece. |
+| Pitch detection | On when Pause to repeat is enabled | Switch it off to repeat without microphone access, live notes or new history. Turning Pause to repeat off and on resets detection to on. |
 
 During **Your turn**, the score stays on the piece just played, the note highlight clears and the progress bar runs again without piano. The singing turn lasts exactly the number of pitches multiplied by 0.6 seconds divided by the speed multiplier. For example, nine pitches give 5.4 seconds at 1× and 7.2 seconds at 0.75×. The two one-second delays are fixed at every speed. They bring total silence to 7.4 and 9.2 seconds respectively. The usual half-second gap is omitted. With Auto play and Pause to repeat enabled, every playable piece gets a singing turn, including the final piece and single-piece exercises. Edit preview skips singing turns. Stop cancels the silence and all queued playback.
 
-Changing any setting stops playback. Settings leave the written exercise unchanged. Opening another exercise from the list retains speed, transpose, piano, auto play and Pause to repeat, and selects the saved default variation.
+Changing any setting stops playback. Settings leave the written exercise unchanged. Opening another exercise from the list retains speed, transpose, piano, auto play, Pause to repeat and pitch detection, and selects the saved default variation.
 
 While samples load, the play button is disabled. A loading failure leaves the score visible and offers **Retry** for a playable piece. Retry reloads samples, then the singer presses Play. An empty or invalid piece displays a notation message and disables playback.
+
+### Microphone test
+
+While playback is stopped, choose **Playback settings → Test microphone**. Sing a sustained vowel, then try a lip roll or rolled R on the same pitch. The monitor shows the actual sung octave without transposition or scoring. It reports the browser’s noise suppression, echo cancellation and automatic gain settings. **Unknown** means the browser omitted that setting. Device processing may still apply. Closing the dialog or hiding the page releases the microphone.
 
 ### Automatic pitch feedback
 
 [Matching note](design/implemented/pitch-match.png) · [Different note](design/implemented/pitch-different.png) · [Compact staff](design/implemented/pitch-compact.png) · [Wrapped mobile score](design/implemented/pitch-wrapped.png)
 
-When a sequence includes a repeat turn, Play requests microphone access before starting the audio clock. Opening a link, previewing a piece in Edit or playing without an upcoming repeat skips the request. Permission denial or unavailable input displays a recovery hint and preserves all singing turns. The app does not prompt again between pieces.
+When pitch detection is enabled and a sequence includes a repeat turn, Play requests microphone access before starting the audio clock. Opening a link, previewing a piece in Edit or playing without an upcoming repeat skips the request. Permission denial or unavailable input displays a recovery hint and preserves all singing turns. The app does not prompt again between pieces.
 
 - During **Your turn**, a microphone icon indicates listening. A teal pointer identifies the active beat. Silence and uncertain input leave a neutral listening message. Stable pitches appear by note name and octave.
-- Brief changes from vibrato or a transition between vowels should not add extra notes. The detector smooths the pitch before rounding it to a note. Each beat needs fresh evidence, with a short allowance for the previous sound to finish.
+- Brief changes from vibrato or a transition between vowels should not add extra notes. The detector tracks continuously across beats and holds the last confirmed live note through gaps of up to 120 ms. Held readings never count toward history. Each beat needs fresh evidence, with a short allowance for the previous sound to finish.
 - A match rings the current notehead in teal. A different pitch appears as a hollow note beside the written note or on a compact staff below the score. The comparison uses the transposed written pitch and treats enharmonic equivalents as equal. With Octave lower, the score and range stay unchanged. Live feedback and history shift sung pitches up one octave before comparison and display.
-- The microphone track is disabled during piano and both delays. The app releases it on Stop, completion or leaving Practice. Hiding the page while microphone access is pending or active stops the session.
+- The microphone track is disabled during piano and the lead-in. The first steady pitch sets a timing correction once per phrase. An onset within 1.25 beats (up to 800 ms) can shift the live marker and history together. Listening then continues into the final gap by that amount, with the microphone indicator visible. Piano timing stays fixed. The app releases it on Stop, completion or leaving Practice. Hiding the page while microphone access is pending or active stops the session.
 - The detector runs locally. Neither audio nor detected notes enter exercise data, saved settings, exports or links.
 
 ### Singing history
@@ -88,7 +93,7 @@ For **In memory** exercises and local drafts, keep **Share** disabled while sign
 
 For shareable exercises, the dialog also exposes the URL for manual copying if clipboard access fails. Only the local development server with `export_import_enabled=true` also offers a JSON download for [Import](exercise-list.md#import). Hide the download and file instructions by default and in all production builds.
 
-The preset URL fragment contains the preset slug and only nondefault settings. For example, `#exercise=1-2-3-4-5-4-3-2-1&variant=1&speed=0.75&transpose=1&autoPlay=1&pauseToRepeat=1&octaveLower=1` opens the five-note scale with Lip roll, slower playback, a one-semitone shift, auto play, repeat pauses and lower piano. Legacy variant indices start at zero. New links use a stable variation ID such as `variation=legacy-1`. The selected piece and playback position are omitted.
+The preset URL fragment contains the preset slug and only nondefault settings. For example, `#exercise=1-2-3-4-5-4-3-2-1&variant=1&speed=0.75&transpose=1&autoPlay=1&pauseToRepeat=1&octaveLower=1` opens the five-note scale with Lip roll, slower playback, a one-semitone shift, auto play, repeat pauses and lower piano. Links with `pitchDetection=0` disable detection. Older links with repeat turns default to detection on. Legacy variant indices start at zero. New links use a stable variation ID such as `variation=legacy-1`. The selected piece and playback position are omitted.
 
 See the [sharing change request](change-request-exercise-sharing.md) for cloud access and local sharing checks.
 

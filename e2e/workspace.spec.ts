@@ -113,6 +113,7 @@ test('practice link restores settings and edited presets cannot be shared', asyn
   await button('Up a semitone').click()
   await page.getByRole('switch', { name: 'Auto play' }).click()
   await page.getByRole('switch', { name: 'Pause to repeat' }).click()
+  await page.getByRole('switch', { name: 'Pitch detection' }).click()
   await button('Share').click()
   const url = await page.getByRole('textbox').inputValue()
   const student = await page.context().browser()!.newPage()
@@ -125,6 +126,7 @@ test('practice link restores settings and edited presets cannot be shared', asyn
   await expect(student.getByLabel('Speed')).toHaveValue('0.75')
   await expect(student.getByRole('switch', { name: 'Auto play' })).toBeChecked()
   await expect(student.getByRole('switch', { name: 'Pause to repeat' })).toBeChecked()
+  await expect(student.getByRole('switch', { name: 'Pitch detection' })).not.toBeChecked()
   await expect(student.locator('.tag')).toHaveText('C♯4 – G♯4')
   await student.close()
   await page.keyboard.press('Escape')
@@ -372,3 +374,23 @@ test('teacher shares a cloud exercise with signed-out students', async ({ page, 
   await expect(student.getByRole('alert')).toHaveText('This exercise is unavailable.')
   await student.close()
 })
+
+for (const locale of ['uk', 'en']) {
+  test('repeat controls stay aligned in ' + locale, async ({ page }) => {
+    await page.addInitScript((lang) => localStorage.setItem('locale', lang), locale)
+    await page.goto('/?practice#autoPlay=1&pauseToRepeat=1')
+    await page.locator('[aria-controls="playback-settings"]').click()
+    const settings = page.locator('#playback-settings')
+    for (const width of [1360, 960, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect(settings.getByRole('switch')).toHaveCount(2)
+      const [repeat, pitch, mic] = await settings.locator('.practice-options button').evaluateAll(
+        buttons => buttons.map(button => button.getBoundingClientRect().top)
+      )
+      expect(repeat).toBe(pitch)
+      if (width === 1360) expect(mic).toBe(pitch)
+      expect(await settings.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(await settings.evaluate(el => el.clientWidth))
+      await settings.screenshot({ path: test.info().outputPath(locale + width + '-controls.png') })
+    }
+  })
+}

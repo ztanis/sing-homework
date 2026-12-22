@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import * as Tone from 'tone'
-import { createMicrophone, type Microphone } from '../lib/singing'
+import { createMicrophone, requestInput, type Microphone } from '../lib/singing'
 
 export const beatDuration = (speed: number) => 0.6 / speed
 
@@ -77,10 +77,7 @@ export function usePlayer() {
       setMicStatus('unavailable')
     }
     try {
-      // Prefer unprocessed singing over speech-oriented noise gates and gain changes.
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
-      })
+      stream = await requestInput()
       if (session.current !== id) {
         stream.getTracks().forEach((track) => track.stop())
         return
@@ -95,7 +92,12 @@ export function usePlayer() {
 
   async function play(
     sequence: string[][],
-    { speed, lower, pauseToRepeat }: { speed: number; lower: boolean; pauseToRepeat: boolean },
+    { speed, lower, pauseToRepeat, pitchDetection }: {
+      speed: number
+      lower: boolean
+      pauseToRepeat: boolean
+      pitchDetection: boolean
+    },
     select: (i: number) => void,
     startAttempt: (index: number) => (beat: number, note: string) => void
   ) {
@@ -106,7 +108,7 @@ export function usePlayer() {
     try {
       await Tone.start()
       if (id !== session.current) return
-      if (pauseToRepeat && sequence[0]?.length) {
+      if (pauseToRepeat && pitchDetection && sequence[0]?.length) {
         await prepareMicrophone(id)
         if (id !== session.current) return
       }
@@ -114,10 +116,12 @@ export function usePlayer() {
       const draw = Tone.getDraw()
       const interval = beatDuration(speed)
       let cursor = 0
-      const scheduleRepeatGap = () => {
+      const scheduleRepeatGap = (afterSinging = false) => {
         transport.scheduleOnce((time) => {
           draw.schedule(() => {
             if (session.current !== id) return
+            // The mic ends its own turn after compensating for input delay.
+            if (afterSinging && microphone.current) return
             microphone.current?.pause()
             setRepeating(false)
             setBeat(-1)
@@ -141,12 +145,26 @@ export function usePlayer() {
               }
               draw.schedule(() => {
                 if (session.current !== id) return
-                if (silent && !i && microphone.current) {
-                  microphone.current.listen(time, interval, pitches.length, lower ? 12 : 0, startAttempt(index))
+                if (silent && microphone.current) {
+                  if (i) return
+                  microphone.current.listen(
+                    time,
+                    interval,
+                    pitches.length,
+                    lower ? 12 : 0,
+                    startAttempt(index),
+                    (beat) => {
+                      if (pitches[beat] !== pitches[beat - 1]) setSung(null)
+                      setBeat(beat)
+                      setRepeating(beat >= 0)
+                    }
+                  )
                 }
-                // Don't show the last vowel against a new target while its pitch settles.
-                if (silent && note !== pitches[i - 1]) setSung(null)
-                if (!silent && !i) select(index)
+                if (!silent && !i) {
+                  // Also cut off a delayed turn if animation frames stalled.
+                  microphone.current?.pause()
+                  select(index)
+                }
                 setRepeating(silent)
                 setBeat(i)
               }, time)
@@ -158,7 +176,7 @@ export function usePlayer() {
         if (pauseToRepeat) {
           scheduleRepeatGap()
           scheduleTurn(true)
-          scheduleRepeatGap()
+          scheduleRepeatGap(true)
         } else if (hasNext) cursor += 0.5
       }
       transport.scheduleOnce(

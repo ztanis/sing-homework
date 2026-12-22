@@ -8,8 +8,10 @@ export type Microphone = {
     interval: number,
     count: number,
     writtenOffset: number,
-    onPitch: (beat: number, note: string) => void
+    onPitch: (beat: number, note: string) => void,
+    onBeat: (beat: number) => void
   ) => void
+  monitor: () => void
   pause: () => void
   close: () => void
 }
@@ -24,42 +26,51 @@ function createReader(analyser: AnalyserNode) {
   detector.minVolumeAbsolute = 0.002
   // Prefer the full period when a loud overtone almost matches the fundamental.
   detector.clarityThreshold = 0.94
-  let lastBeat = -1
   let stable: number | null = null
-  let quiet = 0
-  const recent: number[] = []
+  let lastConfirmed = -Infinity
+  const recent: { time: number; value: number }[] = []
 
-  return (beat: number) => {
-    if (beat !== lastBeat) {
-      recent.length = 0
-      quiet = 0
-      lastBeat = beat
-    }
+  return (time: number) => {
+    // Bridge brief interruptions in voicing, without grading held readings.
+    if (time - lastConfirmed > 0.12) stable = null
+    while (recent.length && time - recent[0].time > 0.14) recent.shift()
     analyser.getFloatTimeDomainData(samples)
-    const [hz, clarity] = detector.findPitch(samples, rate)
-    if (!(clarity >= 0.78 && hz >= 60 && hz <= 2100)) {
-      if (++quiet < 2) return undefined
-      recent.length = 0
-      stable = null
-      return null
+    let [hz, clarity] = detector.findPitch(samples, rate)
+    // A lip or tongue trill can make the slow pulse the strongest period.
+    // Only then try an earlier, weaker peak for the underlying voiced sound.
+    if (hz > 0 && hz < 60) {
+      detector.clarityThreshold = 0.7
+      const voiced = detector.findPitch(samples, rate)
+      detector.clarityThreshold = 0.94
+      hz = voiced[0]
+      clarity = voiced[1]
     }
-    quiet = 0
-    const estimate = pitch('a4') + 12 * Math.log2(hz / 440)
-    // Drop a stale live reading while a new pitch settles.
-    if (stable !== null && Math.abs(estimate - stable) > 0.9) stable = null
-    recent.push(estimate)
-    if (recent.length > 5) recent.shift()
-    if (recent.length < 4) return stable === null ? null : undefined
-
-    // Reject isolated octave jumps and average vibrato over about 130 ms.
-    const sorted = [...recent].sort((a, b) => a - b)
-    const median = sorted[Math.floor(sorted.length / 2)]
-    const cluster = recent.filter((n) => Math.abs(n - median) <= 0.75)
-    if (cluster.length < 4 || Math.abs(estimate - median) > 0.75) return stable === null ? null : undefined
-    const center = cluster.reduce((sum, n) => sum + n, 0) / cluster.length
-    if (stable === null || Math.abs(center - stable) > 0.62) stable = Math.round(center)
-    return pitchName(stable)
+    if (clarity >= 0.6 && hz >= 60 && hz <= 2100) {
+      const value = pitch('a4') + 12 * Math.log2(hz / 440)
+      recent.push({ time, value })
+      if (recent.length > 7) recent.shift()
+      // Require agreement with the latest estimate, even when clarity dips
+      // during a trill. A new pitch can settle before the old one ages out.
+      const cluster = recent.filter((sample) => Math.abs(sample.value - value) <= 0.8)
+      if (cluster.length >= 3) {
+        const center = cluster.reduce((sum, sample) => sum + sample.value, 0) / cluster.length
+        if (stable === null || Math.abs(center - stable) > 0.55) stable = Math.round(center)
+        lastConfirmed = time
+        // A few overlapping frames can come from a single short transient.
+        // Show it live, but only use sustained observations for alignment.
+        const live = pitchName(stable)
+        const since = cluster[0].time
+        return { live, note: time - since >= 0.065 ? live : null, since }
+      }
+    }
+    return { live: stable === null ? null : pitchName(stable), note: null, since: time }
   }
+}
+
+export function requestInput() {
+  return navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
+  })
 }
 
 export function createMicrophone(
@@ -89,13 +100,14 @@ export function createMicrophone(
     report(null)
   }
 
-  function listen(
-    start: number,
-    interval: number,
-    count: number,
-    writtenOffset: number,
+  function run(turn?: {
+    start: number
+    interval: number
+    count: number
+    writtenOffset: number
     onPitch: (beat: number, note: string) => void
-  ) {
+    onBeat: (beat: number) => void
+  }) {
     // A new analyser keeps samples from the preceding turn out of this window.
     const analyser = context.createAnalyser()
     const read = createReader(analyser)
@@ -103,19 +115,42 @@ export function createMicrophone(
     lowpass.connect(analyser) // No connection to the audio output.
     track.enabled = true
     let last = 0
-    // The singer and the input device can both lag the beat. Skip the tail of
-    // the previous vowel, leaving at least 75% of each beat for new readings.
-    const transition = Math.min(interval * 0.25, 0.15)
+    let delay: number | undefined
+    let previousBeat = -1
     function sample(now: number) {
-      const elapsed = context.immediate() - start
-      if (elapsed >= interval * count) return pause()
-      const beat = Math.floor(elapsed / interval)
-      if (elapsed >= 0 && (beat === 0 || elapsed - beat * interval >= transition) && now - last >= 29) {
-        // Map the sung pitch back to the score once for both live feedback and history.
-        const detected = read(beat)
-        const note = detected ? transpose(detected, writtenOffset) : detected
-        if (note !== undefined) report(note)
-        if (note) onPitch(beat, note)
+      const time = context.immediate()
+      const elapsed = turn ? time - turn.start : 0
+      if (turn && elapsed >= turn.interval * turn.count + (delay ?? 0)) {
+        pause()
+        turn.onBeat(-1)
+        return
+      }
+      if (elapsed >= 0 && now - last >= 15) {
+        const { live, note, since } = read(time)
+        if (!turn) report(live)
+        else {
+          // Estimate onset once per phrase, without looking at the target.
+          // Leave room for the last note inside the one-second piano gap.
+          if (delay === undefined && note) {
+            const onset = since - turn.start
+            delay = onset <= Math.min(0.8, turn.interval * 1.25) ? Math.max(0, onset - 0.04) : 0
+          }
+          const position = elapsed - (delay ?? 0)
+          const beat = Math.floor(position / turn.interval)
+          if (beat !== previousBeat) {
+            turn.onBeat(beat)
+            previousBeat = beat
+          }
+          const beatStart = turn.start + (delay ?? 0) + beat * turn.interval
+          // Exclude overlapping audio from the prior vowel, while allowing
+          // a short, steady note to register early in the beat.
+          const fresh = beat === 0 || (time >= beatStart + 0.11 && since >= beatStart)
+          if (fresh && note) {
+            const sung = transpose(note, turn.writtenOffset)
+            report(sung)
+            turn.onPitch(beat, sung)
+          } else if (!live) report(null)
+        }
         last = now
       }
       frame = requestAnimationFrame(sample)
@@ -129,5 +164,11 @@ export function createMicrophone(
     stream.getTracks().forEach((t) => t.stop())
   }
   track.addEventListener('ended', lost)
-  return { listen, pause, close }
+  return {
+    listen: (start, interval, count, writtenOffset, onPitch, onBeat) =>
+      run({ start, interval, count, writtenOffset, onPitch, onBeat }),
+    monitor: () => run(),
+    pause,
+    close,
+  }
 }

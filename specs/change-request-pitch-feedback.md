@@ -8,9 +8,9 @@ When I repeat a piece without the piano, I want to see the note I am singing on 
 
 ## Interaction
 
-1. Show sung notes automatically during every **Your turn**. Use the existing **Auto play** and **Pause to repeat** controls. Do not add a separate pitch feedback setting.
-2. When the singer presses **Play**, request microphone access only if the sequence includes a singing turn. If permission is denied or no microphone is available, continue with the same playback and silent turns. Explain how to restore access without prompting again between pieces.
-3. Use **Pitchy** to analyze live microphone input only while **Your turn** is active. Keep the existing sequence of piano, one second of silence, the full singing turn, one second of silence and the next piece. Neither delay is part of the detection window.
+1. Show **Pitch detection** beside **Pause to repeat**. Enable it by default when repeat turns are enabled. Switching it off keeps the singing turns without microphone access or new history.
+2. When the singer presses **Play**, request microphone access only if pitch detection is enabled and the sequence includes a singing turn. If permission is denied or no microphone is available, continue with the same playback and silent turns. Explain how to restore access without prompting again between pieces.
+3. Use **Pitchy** to analyze live microphone input only while **Your turn** is active. Keep the existing sequence of piano, one second of silence, the full singing turn, one second of silence and the next piece. For a delayed vocal onset, keep **Your turn** active into the final second by the estimated delay, as described in [Practice](practice.md#automatic-pitch-feedback). The next piano phrase stays on schedule. The standalone microphone test runs only on explicit request.
 4. Show live feedback on the current score and add stable pitches to history. Clear only the live marker when the turn ends, the user stops playback, switches pieces or modes, or turns off Auto play or Pause to repeat.
 
 ## Singing history
@@ -58,7 +58,7 @@ Process microphone input locally. Do not record, upload or play it through the s
 2. Verify that opening a shared link, using Edit preview or playing a sequence with no singing turn never requests microphone access.
 3. Feed a steady 440 Hz test signal during a written A4. Verify the A4 highlight appears only during **Your turn**, including at 0.75× and 2× speed.
 4. Feed a different pitch and verify the detected note and written target are both identifiable. Repeat with an accidental, a different octave and a note outside the exercise.
-5. Verify that silence clears the marker and that stopping mid-turn removes the live marker and releases the microphone. No new detections appear during piano playback or either one-second delay.
+5. Verify that silence clears the marker and that stopping mid-turn removes the live marker and releases the microphone. No exercise detections appear during piano playback, the lead-in or after **Your turn** disappears.
 6. Check repeated notes, transposition and the lower-piano setting. Verify the marker tracks the correct beat after a line wrap, scroll or screen rotation.
 7. Verify English and Ukrainian labels and readable feedback at 320 and 390 CSS pixels. Confirm that saving, exporting and sharing leave no trace of the singer's audio or detected pitches.
 8. Sing an incorrect note and correct it in the same beat. Verify that only the black target and green correction remain visible after silence and Stop.

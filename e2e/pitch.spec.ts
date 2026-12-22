@@ -7,6 +7,7 @@ declare global {
       calls: number
       stream?: MediaStream
       tone?: OscillatorNode
+      pulse?: OscillatorNode
       volume?: GainNode
       resolve?: () => void
     }
@@ -357,4 +358,81 @@ test('quiet input remains ungraded and shows when no pitch was detected', async 
   await expect(page.getByText(/No steady pitch detected/)).toBeVisible()
   await expect(page.locator('.history-note')).toHaveCount(3)
   await expect(page.locator('.history-note.written')).toHaveCount(3)
+})
+
+test('mic test follows pitch without a score and releases input on close', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 })
+  await setup(page, ['c'])
+  await page.getByRole('button', { name: 'Playback settings' }).click()
+  await page.getByRole('button', { name: 'Test microphone' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('output')).toHaveText('A4')
+  await expect(dialog.getByText('Noise suppression')).toBeVisible()
+  await page.evaluate(() => { window.mic.tone!.frequency.value = 220 })
+  await expect(dialog.locator('output')).toHaveText('A3')
+  expect(await page.evaluate(() => window.mic.calls)).toBe(1)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => track(page)).toBe('ended')
+  await expect(page.locator('.pitch-history')).toHaveCount(0)
+})
+
+test('pulsing voice and a short dropout preserve pitch without scoring silence', async ({ page }) => {
+  await setup(page, ['a a a a'], 'speed=1')
+  await play(page)
+  await expect.poll(() => track(page)).toBe('muted')
+  await page.evaluate(() => {
+    const { tone, volume } = window.mic
+    const audio = tone!.context
+    const pulse = audio.createOscillator()
+    pulse.frequency.value = 26
+    const gate = audio.createWaveShaper()
+    gate.curve = new Float32Array([0, 0, 1])
+    volume!.gain.value = 0
+    const depth = audio.createGain()
+    depth.gain.value = 0.24
+    pulse.connect(gate).connect(depth).connect(volume!.gain)
+    pulse.start()
+    window.mic.pulse = pulse
+  })
+  await expect(page.locator('.history-note.matched')).toHaveCount(2, { timeout: 6000 })
+  await page.evaluate(() => {
+    const { volume } = window.mic
+    const now = volume!.context.currentTime
+    window.mic.pulse!.stop()
+    volume!.gain.setValueAtTime(0, now)
+    volume!.gain.setValueAtTime(0.25, now + 0.065)
+    volume!.gain.setValueAtTime(0, now + 0.65)
+  })
+  await expect.poll(() => track(page)).toBe('ended')
+  await expect(page.locator('.history-note.matched')).toHaveCount(3)
+  await expect(page.locator('.history-note.different')).toHaveCount(0)
+})
+
+test('a triad starting one beat late still scores the first and last notes', async ({ page }) => {
+  await setup(page, ['c e g e | c', 'd'], 'speed=1')
+  await singTriads(page, [[261.63, 329.63, 392, 329.63, 261.63]], 0.6)
+  await expect(page.getByRole('heading', { name: 'Piece 2' })).toBeVisible({ timeout: 12000 })
+  const history = page.locator('.history-attempt')
+  await expect(history.locator('.matched .history-caption')).toHaveText(['✓C4', '✓E4', '✓G4', '✓E4', '✓C4'])
+  await expect(history.locator('.different')).toHaveCount(0)
+})
+
+test('repeat practice can run without requesting the microphone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 })
+  await setup(page, ['c d'])
+  await page.getByRole('button', { name: 'Playback settings' }).click()
+  const repeat = page.getByRole('switch', { name: 'Pause to repeat' })
+  const detection = page.getByRole('switch', { name: 'Pitch detection' })
+  await expect(detection).toBeChecked()
+  expect((await detection.boundingBox())!.y).toBe((await repeat.boundingBox())!.y)
+  await detection.click()
+  await expect(repeat).toBeChecked()
+  await play(page)
+  await expect(page.getByText('Your turn', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => window.mic.calls)).toBe(0)
+  await expect(page.locator('.pitch-history, .pitch-overlay')).toHaveCount(0)
+  await repeat.click()
+  await expect(detection).toBeDisabled()
+  await repeat.click()
+  await expect(detection).toBeChecked()
 })

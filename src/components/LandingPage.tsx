@@ -56,7 +56,7 @@ function Sample() {
       <button aria-label={label} disabled={player.status === 'loading'} onClick={() => {
         if (failed) player.retry()
         else if (player.playing) player.stop()
-        else void player.play([scale], { speed: 1, lower: false, pauseToRepeat: false },
+        else void player.play([scale], { speed: 1, lower: false, pauseToRepeat: false, pitchDetection: false },
           () => {}, () => () => {})
       }}>
         {player.playing ? <StopIcon /> : <PlayIcon />}
