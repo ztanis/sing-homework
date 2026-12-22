@@ -1,0 +1,26 @@
+{
+  "name": "Scale in thirds",
+  "description": "Intermediate · Alternate a skip up with a step down. Practise each pair slowly, then join the pairs without speeding up the downward steps.",
+  "defaultVariationId": "solfege",
+  "variations": [
+    {
+      "id": "solfege",
+      "name": "Paired solfège",
+      "mode": "custom",
+      "description": "Hear how the thirds change size. Sing do–mi and re–fa in pairs, listening for the narrower gap in re–fa.",
+      "text": "do mi re fa mi sol fa la sol ti la do"
+    },
+    {
+      "id": "da",
+      "name": "Da",
+      "mode": "custom",
+      "description": "Practise agility with a clear pulse. Tap each D lightly and give both notes of every pair equal time.",
+      "text": "da da da da da da da da da da da da"
+    }
+  ],
+  "pieces": [
+    { "noteInput": "c e d f | e g f a | g b a c5", "lyricsInput": "" },
+    { "noteInput": "c# f d# f# | f g# f# a# | g# c5 a# c#5", "lyricsInput": "" },
+    { "noteInput": "d f# e g | f# a g b | a c#5 b d5", "lyricsInput": "" }
+  ]
+}

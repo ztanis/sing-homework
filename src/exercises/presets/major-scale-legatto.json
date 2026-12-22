@@ -1,15 +1,35 @@
 {
-    "name": "Major Scale Legato",
-    "description": "Strengthens connected singing and airflow consistency.",
-    "variants": [
-      "ah",
-      "ee",
-      "oo"
-    ],
-    "pieces": [
-      {
-        "noteInput": "c d e f | g a b c5",
-        "lyricsInput": ""
-      }
-    ]
-  }
+  "name": "Major scale · Legato",
+  "description": "Intermediate · Connect eight pitches in one phrase. Listen for the smaller steps from mi to fa and ti to do, and keep the sound moving through both.",
+  "defaultVariationId": "legacy-0",
+  "variations": [
+    {
+      "id": "legacy-0",
+      "name": "Ah",
+      "mode": "silent",
+      "description": "Practise singing a full scale on one breath. Start softly and carry one open ah to the octave."
+    },
+    {
+      "id": "legacy-1",
+      "name": "Ee",
+      "mode": "silent",
+      "description": "Keep the vowel consistent as you climb. Sing one long ee and let the corners of your mouth stay relaxed."
+    },
+    {
+      "id": "legacy-2",
+      "name": "Oo",
+      "mode": "silent",
+      "description": "Even out the volume near the top. Round your lips gently and keep the last two notes as soft as the first two."
+    },
+    {
+      "id": "solfege",
+      "name": "Do to do",
+      "mode": "custom",
+      "description": "Learn to hear each degree of the scale. Think of the final do while you sing ti just below it.",
+      "text": "do re mi fa sol la ti do"
+    }
+  ],
+  "pieces": [
+    { "noteInput": "c d e f | g a b c5", "lyricsInput": "" }
+  ]
+}

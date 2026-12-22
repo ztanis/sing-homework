@@ -106,8 +106,7 @@ export function usePlayer() {
     try {
       await Tone.start()
       if (id !== session.current) return
-      // The queue contains only the current piece in Edit and when Auto play is off.
-      if (pauseToRepeat && sequence[0]?.length && sequence[1]?.length) {
+      if (pauseToRepeat && sequence[0]?.length) {
         await prepareMicrophone(id)
         if (id !== session.current) return
       }
@@ -156,12 +155,11 @@ export function usePlayer() {
           cursor += duration
         }
         scheduleTurn(false)
-        if (!hasNext) break
         if (pauseToRepeat) {
           scheduleRepeatGap()
           scheduleTurn(true)
           scheduleRepeatGap()
-        } else cursor += 0.5
+        } else if (hasNext) cursor += 0.5
       }
       transport.scheduleOnce(
         (time) =>

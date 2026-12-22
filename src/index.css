@@ -535,7 +535,7 @@ article.card {
     flex: 1 0 70%;
   }
   nav {
-    flex: 1;
+    flex: 1 0 50%;
     justify-content: space-between;
     margin: 10px 0 0;
     gap: 4px;

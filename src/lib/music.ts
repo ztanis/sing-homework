@@ -78,16 +78,6 @@ export function normalize(raw: Partial<Exercise>, fallback: string): Exercise {
   }
 }
 
-const files = import.meta.glob<Partial<Exercise>>('../exercises/presets/*.json', {
-  eager: true,
-  import: 'default',
-})
-export const presets = Object.entries(files)
-  .map(([path, raw]) =>
-    normalize({ ...raw, id: 'preset:' + path.split('/').pop()!.slice(0, -5), createdAt: 0 }, '')
-  )
-  .sort((a, b) => a.name.localeCompare(b.name))
-
 export function content({ name, description, variations, defaultVariationId, pieces }: Exercise) {
   return JSON.stringify(
     {

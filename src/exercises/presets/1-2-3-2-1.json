@@ -1,28 +1,39 @@
 {
   "name": "Three-note scale · 1-2-3-2-1",
-  "description": "Keep the steps even on the way up and back down.",
+  "description": "Beginner · Match small changes in pitch by ear. Listen once, then sing the three steps up and retrace them to the starting note.",
   "defaultVariationId": "lip-roll",
   "variations": [
     {
       "id": "lip-roll",
       "name": "Lip roll",
       "mode": "silent",
-      "description": "Find the starting pitch. Keep the trill steady as you move between chest and head voice."
+      "description": "Use the buzz to check for steady airflow. Let your lips flutter gently through all five notes."
     },
     {
       "id": "hum",
       "name": "Humming (mormorando)",
       "mode": "silent",
-      "description": "Hum gently with your lips together."
+      "description": "Hear the pitch clearly without changing vowels. Rest your lips together and leave a little space between your teeth."
     },
     {
       "id": "rolled-r",
       "name": "Rolled R",
       "mode": "silent",
-      "description": "Sustain one continuous rrrr."
+      "description": "Practise keeping the tongue loose. Start a light roll and let it continue as the pitch changes."
     },
-    { "id": "iiii", "name": "Iiii", "mode": "custom", "text": "i i i i i" },
-    { "id": "mi-me-ma", "name": "Mi–me–ma–mo–mu", "mode": "custom", "text": "mi me ma mo mu" }
+    {
+      "id": "iiii",
+      "name": "Sustained ee",
+      "mode": "silent",
+      "description": "Listen for a smooth connection between notes. Sing one long ee with your jaw still."
+    },
+    {
+      "id": "mi-me-ma",
+      "name": "Mi–me–ma–mo–mu",
+      "mode": "custom",
+      "description": "Keep the tone even through five vowels. Make each M short so the vowel lands on the beat.",
+      "text": "mi me ma mo mu"
+    }
   ],
   "pieces": [
     { "noteInput": "c d e d | c", "lyricsInput": "" },

@@ -1,0 +1,26 @@
+{
+  "name": "Minor five-note scale",
+  "description": "Intermediate · Hear how a lowered third changes the sound of the major pattern. Sing the second and third notes just a half step apart in both directions.",
+  "defaultVariationId": "solfege",
+  "variations": [
+    {
+      "id": "solfege",
+      "name": "Minor solfège",
+      "mode": "custom",
+      "description": "Learn the sound of the minor third. Sing me like “may” and aim for the same pitch each time it returns.",
+      "text": "do re me fa sol fa me re do"
+    },
+    {
+      "id": "na",
+      "name": "Na",
+      "mode": "custom",
+      "description": "Check that you can hear the minor sound without syllable cues. Keep the ah steady and listen for the small step back to the second note.",
+      "text": "na na na na na na na na na"
+    }
+  ],
+  "pieces": [
+    { "noteInput": "c d eb f | g f eb d | c", "lyricsInput": "" },
+    { "noteInput": "c# d# e f# | g# f# e d# | c#", "lyricsInput": "" },
+    { "noteInput": "d e f g | a g f e | d", "lyricsInput": "" }
+  ]
+}

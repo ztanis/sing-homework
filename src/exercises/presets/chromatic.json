@@ -1,16 +1,38 @@
 {
-    "name": "Chromatic Scale",
-    "description": "Improves pitch precision, agility, and semitone accuracy.",
-    "variants": [
-      "ni",
-      "gee",
-      "ma me mi me",
-      "лі лу лі лу"
-    ],
-    "pieces": [
-      {
-        "noteInput": "c c# d d# | e f f# g | g# a a# b | c5",
-        "lyricsInput": ""
-      }
-    ]
-  }
+  "name": "Chromatic Scale",
+  "description": "Intermediate · Train your ear to hear half steps. Slow the piano down and match each pitch separately, especially when you cross from E to F or B to C in the original key.",
+  "defaultVariationId": "legacy-0",
+  "variations": [
+    {
+      "id": "legacy-0",
+      "name": "Ni",
+      "mode": "custom",
+      "description": "Make each new pitch distinct. Give each N a light touch and land directly on the vowel.",
+      "text": "ni ni ni ni ni ni ni ni ni ni ni ni ni"
+    },
+    {
+      "id": "legacy-1",
+      "name": "Gee",
+      "mode": "custom",
+      "description": "Practise clean starts on closely spaced pitches. Use a short hard G as in go, then let the ee ring.",
+      "text": "gee gee gee gee gee gee gee gee gee gee gee gee gee"
+    },
+    {
+      "id": "legacy-2",
+      "name": "Ma–me–mi–me",
+      "mode": "custom",
+      "description": "Keep the half steps equal while changing vowels. Repeat the four syllables once per group and finish on ma.",
+      "text": "ma me mi me ma me mi me ma me mi me ma"
+    },
+    {
+      "id": "legacy-3",
+      "name": "Li–lu",
+      "mode": "custom",
+      "description": "Practise changing lip shape without losing your place. Alternate li and lu evenly and listen for the octave on the final li.",
+      "text": "li lu li lu li lu li lu li lu li lu li"
+    }
+  ],
+  "pieces": [
+    { "noteInput": "c c# d d# | e f f# g | g# a a# b | c5", "lyricsInput": "" }
+  ]
+}

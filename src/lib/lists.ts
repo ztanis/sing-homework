@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import { decodeVariants, isUuid } from './exercisesApi'
-import { normalize, presets } from './music'
+import { normalize } from './music'
 import type { Exercise } from '../types/exercise'
 
 export type OwnerList = { id: string; name: string; share_id: string; members: string[] }
@@ -43,7 +43,7 @@ export async function deleteList(id: string) {
 type Member = Pick<Exercise, 'name' | 'pieces' | 'description'> & {
   variants: Parameters<typeof decodeVariants>[0]
 }
-export async function resolveList(token: string): Promise<PracticeList | undefined> {
+export async function resolveList(token: string, presets: Exercise[]): Promise<PracticeList | undefined> {
   if (!isUuid(token)) return
   const { data, error } = await client().rpc('shared_list', { link_id: token })
   if (error) throw error

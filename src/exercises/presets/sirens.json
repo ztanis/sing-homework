@@ -1,14 +1,24 @@
 {
-    "name": "Lip Roll Siren",
-    "description": "Gentle siren for releasing tension and connecting chest/head voice.",
-    "variants": [
-      "lipsroll",
-      "tonguetrill"
-    ],
-    "pieces": [
-      {
-        "noteInput": "c d e f g a b c5",
-        "lyricsInput": ""
-      }
-    ]
+  "name": "Lip Roll Siren",
+  "description": "Beginner · Connect low and high notes in one smooth glide. Use the piano notes as landmarks and slide between them, up a fifth and back.",
+  "defaultVariationId": "legacy-0",
+  "variations": [
+    {
+      "id": "legacy-0",
+      "name": "Lip roll",
+      "mode": "silent",
+      "description": "A steady flutter helps you hear any breaks in the slide. Keep your lips loose as you turn at the top."
+    },
+    {
+      "id": "legacy-1",
+      "name": "Tongue trill",
+      "mode": "silent",
+      "description": "Practise gliding with a relaxed tongue. Let the tip roll gently behind your upper teeth all the way down."
+    }
+  ],
+  "pieces": [
+    { "noteInput": "c g c", "lyricsInput": "" },
+    { "noteInput": "c# g# c#", "lyricsInput": "" },
+    { "noteInput": "d a d", "lyricsInput": "" }
+  ]
 }

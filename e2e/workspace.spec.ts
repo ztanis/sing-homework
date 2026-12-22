@@ -272,6 +272,8 @@ test('repeat turns match the preceding piece with a second on either side', asyn
     'Piece 2 quiet',
     'Piece 3 playing',
     'Piece 3 quiet',
+    'Piece 3 Your turn',
+    'Piece 3 quiet',
   ])
   const times = await page.evaluate(() => (window as Window & { attacks: number[] }).attacks)
   expect(times).toHaveLength(9)

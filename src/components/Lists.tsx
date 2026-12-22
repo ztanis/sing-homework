@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { PlusIcon } from '@heroicons/react/24/outline'
 import { useI18n } from '../i18n'
-import { presets } from '../lib/music'
+import { presetNames } from '../lib/presets'
 import {
   deleteList,
   ownedLists,
@@ -21,7 +21,7 @@ import { useCopy } from './Variations'
 
 type Props = {
   library: ReturnType<typeof useExercises>
-  display: (e: Exercise) => string
+  presets: Exercise[]
   query: string
   token?: string
   position?: number
@@ -30,11 +30,13 @@ type Props = {
   browse: () => void
   close: () => void
   header?: HTMLDivElement | null
+  visible?: boolean
+  onAvailabilityChange?: (available: boolean) => void
   moreSearchResults?: (found: boolean) => void
 }
 export function Lists({
   library,
-  display,
+  presets,
   query,
   token,
   position,
@@ -43,6 +45,8 @@ export function Lists({
   browse,
   close,
   header,
+  visible = true,
+  onAvailabilityChange,
   moreSearchResults,
 }: Props) {
   const c = useCopy()
@@ -60,7 +64,6 @@ export function Lists({
   const all = [...library.items, ...presets]
   const byId = new Map(all.map((e) => [e.id, e]))
   const find = (id: string) => byId.get(id)
-  const title = display
   const unavailable = c('Exercise unavailable', 'Вправа недоступна')
   const failed = c('Could not load lists', 'Не вдалося завантажити списки')
   const missing = c('List unavailable', 'Список недоступний')
@@ -87,7 +90,7 @@ export function Lists({
     if (token !== undefined) {
       setList(undefined)
       setBusy(true)
-      resolveList(token)
+      resolveList(token, presets)
         .then((result) => {
           if (!active) return
           if (!result) {
@@ -99,7 +102,7 @@ export function Lists({
           const items = shortcuts()
           if (!items.some((s) => s.token === token))
             setNotice(c('Added to Shared lists', 'Додано до спільних списків'))
-          const titles = result.rows.flatMap((e) => (e ? [e.name, display(e)] : []))
+          const titles = result.rows.flatMap((e) => (e ? presetNames(e) : []))
           remember([{ token, name: result.name, titles }, ...items.filter((s) => s.token !== token)])
         })
         .catch(() => {
@@ -120,7 +123,7 @@ export function Lists({
     return () => {
       active = false
     }
-  }, [uid, token, attempt])
+  }, [uid, token, attempt, presets])
   useEffect(() => {
     const row = current.current
     if (!list || !row) return
@@ -136,7 +139,7 @@ export function Lists({
         l.name,
         ...l.members.flatMap((id) => {
           const e = find(id)
-          return e ? [display(e), e.name] : []
+          return e ? presetNames(e) : []
         }),
       ])
   )
@@ -147,6 +150,10 @@ export function Lists({
   useEffect(() => {
     moreSearchResults?.(found)
   }, [found, moreSearchResults])
+  const available = mine.length + recent.length > 0
+  useEffect(() => {
+    onAvailabilityChange?.(available)
+  }, [available, onAvailabilityChange])
   const [openToken, setOpenToken] = useState<string>()
   const feedback = (
     <>
@@ -195,7 +202,7 @@ export function Lists({
                   disabled={!e}
                   onClick={(event) => select(list, i, event.currentTarget.closest('.sheet')?.scrollTop)}
                 >
-                  {i + 1}. {e ? title(e) : unavailable}
+                  {i + 1}. {e ? e.name : unavailable}
                 </button>
               </div>
             ))}
@@ -210,7 +217,7 @@ export function Lists({
   if (openToken !== undefined)
     return (
       <Lists
-        {...{ library, display, query, select, close }}
+        {...{ library, presets, query, select, close }}
         token={openToken}
         browse={() => setOpenToken(undefined)}
       />
@@ -228,6 +235,7 @@ export function Lists({
       } else {
         const saved = await saveList(draft)
         setMine([saved, ...mine.filter((l) => l.id !== saved.id)])
+        if (!draft.id) browse()
         setDraft(saved)
         setNotice(c('List saved.', 'Список збережено.'))
       }
@@ -289,7 +297,7 @@ export function Lists({
           </label>
           {members.map((id, i) => {
             const e = find(id)
-            const name = e ? title(e) : unavailable
+            const name = e ? e.name : unavailable
             return (
               <div key={id} className="row wrap">
                 <span>
@@ -391,11 +399,11 @@ export function Lists({
             onChange={(e) => setFilter(e.target.value)}
           />
           {all
-            .filter((e) => (display(e) + ' ' + e.name).toLowerCase().includes(filter.trim().toLowerCase()))
+            .filter((e) => presetNames(e).some((name) => name.toLowerCase().includes(filter.trim().toLowerCase())))
             .map((e) =>
               e.source === 'memory' ? (
                 <div className="row" key={e.id}>
-                  {display(e)}
+                  {e.name}
                   <button
                     className="link"
                     onClick={async () => {
@@ -417,12 +425,22 @@ export function Lists({
                       update(event.target.checked ? [...members, e.id] : members.filter((id) => id !== e.id))
                     }
                   />{' '}
-                  {title(e)}
+                  {e.name}
                 </label>
               )
             )}
         </fieldset>
       </Modal>
+    )
+  }
+  if (!visible) {
+    return (
+      <>
+        {feedback}
+        {uid && !available && (
+          <button className="link" aria-label={create} onClick={() => start(blank)}>＋ {create}</button>
+        )}
+      </>
     )
   }
   return (
@@ -448,14 +466,6 @@ export function Lists({
             </div>
           ))}
         </section>
-      )}
-      {!found && !query.trim() && !error && (
-        <p className="text-sm text-slate-500">
-          {c(
-            'Lists you open from a shared link will appear here.',
-            'Тут з’являться списки, відкриті за посиланням.'
-          )}
-        </p>
       )}
       {shared.length > 0 && (
         <section>

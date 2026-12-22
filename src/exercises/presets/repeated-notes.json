@@ -1,0 +1,26 @@
+{
+  "name": "Repeated notes",
+  "description": "Beginner · Find the same pitch after each fresh start. Listen to the piano, then sing four short, evenly spaced notes at the same volume.",
+  "defaultVariationId": "ma",
+  "variations": [
+    {
+      "id": "ma",
+      "name": "Ma",
+      "mode": "custom",
+      "description": "Use the M to ease into each note. Start with a brief hum and open to ah without changing pitch.",
+      "text": "ma ma ma ma"
+    },
+    {
+      "id": "doo",
+      "name": "Doo",
+      "mode": "custom",
+      "description": "Practise precise timing. Release the D on each beat and leave a small gap before the next one.",
+      "text": "doo doo doo doo"
+    }
+  ],
+  "pieces": [
+    { "noteInput": "c c c c", "lyricsInput": "" },
+    { "noteInput": "c# c# c# c#", "lyricsInput": "" },
+    { "noteInput": "d d d d", "lyricsInput": "" }
+  ]
+}

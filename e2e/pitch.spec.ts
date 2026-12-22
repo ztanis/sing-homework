@@ -130,20 +130,22 @@ test('denial preserves both turns without a second request', async ({ page }) =>
   expect(await page.evaluate(() => window.mic.calls)).toBe(1)
 })
 
-test('no request for Edit preview, final piece or ordinary practice', async ({ page }) => {
+test('only repeat practice requests input when starting on the final piece', async ({ page }) => {
   await setup(page, ['a a a', 'b b b'])
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('button', { name: 'Preview', exact: true }).click()
   await expect(page.locator('.sounding')).toHaveCount(1)
   await page.getByRole('button', { name: 'Practice' }).click()
   await page.getByRole('button', { name: 'Next piece' }).click()
-  await play(page)
-  await expect(page.locator('.sounding')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Previous piece' }).click()
   await page.getByRole('switch', { name: 'Auto play' }).click()
   await play(page)
   await expect(page.locator('.sounding')).toHaveCount(1)
   expect(await page.evaluate(() => window.mic.calls)).toBe(0)
+  await page.getByRole('switch', { name: 'Auto play' }).click()
+  await play(page)
+  await expect(page.getByText('Your turn', { exact: true })).toBeVisible()
+  await expect(page.locator('.history-attempt')).toContainText('Piece 2')
+  expect(await page.evaluate(() => window.mic.calls)).toBe(1)
 })
 
 test('late permission after Stop releases input without starting playback', async ({ page }) => {
@@ -189,14 +191,13 @@ test('wrapped Ukrainian score follows a flat and clears feedback if input ends',
 })
 
 test('history retains each beat and earlier attempts through auto play and replay', async ({ page }) => {
-  await setup(page, ['a g a g', 'g a g a', 'c'])
+  await setup(page, ['a g a g', 'g a g a'])
   const history = page.locator('.pitch-history')
   const rows = history.locator('.history-attempt')
   await play(page)
   await expect(history.locator('.matched.history-note').first()).toBeVisible()
   await expect(history.locator('.different.history-note').first()).toBeVisible()
   await expect(rows).toHaveCount(2)
-  await expect(page.getByRole('heading', { name: 'Piece 3' })).toBeVisible()
   await expect.poll(() => track(page)).toBe('ended')
   await expect(history.locator('.written.history-note')).toHaveCount(8)
   await expect(history.locator('.matched.history-note')).toHaveCount(4)
@@ -207,7 +208,6 @@ test('history retains each beat and earlier attempts through auto play and repla
   await page.getByRole('button', { name: 'Playback settings' }).click()
   await page.getByRole('button', { name: 'Up a semitone' }).click()
   await expect(rows.last().locator('.written.history-note .history-caption').first()).toHaveText('A4')
-  await page.getByRole('button', { name: 'Previous piece' }).click()
   await play(page)
   await expect(rows).toHaveCount(3)
   await expect(rows.first().locator('.written.history-note .history-caption').first()).toHaveText('G♯4')

@@ -16,7 +16,7 @@ See [Practice sharing](practice.md#sharing) and the [sharing change request](cha
 
 ## Teacher lists
 
-Sign in and choose **New list** on the **Lists** tab. Name the list, select presets and cloud exercises, arrange them with the arrow buttons and choose **Save list**. **Copy list link** shares the latest saved order and content. Deleting a list leaves its exercises intact.
+Sign in and choose **New list** in **Exercises**. Once you have a list, this button appears on the **Lists** tab. Name the list, select presets and cloud exercises, arrange them with the arrow buttons and choose **Save list**. **Copy list link** shares the latest saved order and content. Deleting a list leaves its exercises intact.
 
 Open a list link without signing in to see the ordered exercises and their defaults. **Start practice** skips unavailable rows. The browser remembers successfully opened links under **Shared lists**. Search matches list names and member titles. Removing a shortcut leaves the teacher’s list intact.
 
@@ -27,13 +27,15 @@ Opening the dialog stops playback and clears the previous search. The close butt
 | Group | Contents and order |
 | --- | --- |
 | My exercises | Signed-out users see exercises saved in this browser. Recently opened or saved exercises appear first. Remaining cloud entries precede local entries. |
-| Presets | Built-in exercises sorted by their stored names. Presets can be opened and copied but cannot be deleted. |
+| Presets | Built-in exercises sorted by title in the current language. Presets can be opened and copied but cannot be deleted. |
 
-Rows show only the title. A checkmark highlights the current exercise. The browser remembers the selected tab. Without a preference, the library opens My exercises, or Presets for guests without saved exercises. On phones the picker fills the screen. Only the results scroll.
+Presets use the singer’s app language, including when opened from a practice link or a shared list. Changing languages updates the title, guidance, variation names and sung syllables while keeping the same piece. If the variation is unavailable in the new language, the preset uses its default. Edited drafts and saved copies keep their own text.
+
+Rows show only the title. A checkmark highlights the current exercise. The browser remembers the selected tab. The library hides **My exercises** and **Lists** when empty. If the remembered tab is unavailable, the library opens **My exercises** when it has entries and **Presets** otherwise. On phones the picker fills the screen. Only the results scroll.
 
 Use **⋯** on a personal exercise to edit, duplicate or delete it. Duplicate opens an unsaved copy in Edit.
 
-Search filters across all three tabs as the user types. It trims surrounding whitespace and matches substrings without regard to case. Both the localized display name and stored name are searchable. For example, searching for `Five-note` in English or `1-2-3-4-5-4-3-2-1` finds the same preset. Descriptions and lyrics are outside the search.
+Search filters across all three tabs as the user types. It trims surrounding whitespace and matches substrings without regard to case. Both preset titles and the link identifier are searchable in either language. For example, `Five-note`, `П’ятиступенева` and `1-2-3-4-5-4-3-2-1` find the same preset. Descriptions and lyrics are outside the search.
 
 Empty groups are hidden. When no group matches, the dialog displays a message and **Clear search**. A loading indicator appears while the account library loads. A failed fetch displays an error while local entries and presets remain available.
 

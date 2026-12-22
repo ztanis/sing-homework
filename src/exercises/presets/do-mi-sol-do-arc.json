@@ -1,16 +1,36 @@
 {
-    "name": "Do-Mi-Sol-Mi-Do Arc",
-    "description": "Resonance and interval coordination exercise with smooth ascending and descending motion.",
-    "variants": [
-      "a",
-      "u",
-      "o",
-      "i"
-    ],
-    "pieces": [
-      {
-        "noteInput": "c4 e4 g4 c5 | e5 c5 g5 e5 | c5 g4 e4 g4 | c4",
-        "lyricsInput": ""
-      }
-    ]
-  }
+  "name": "Extended arpeggio · Tenth",
+  "description": "Intermediate · Reach the third above the octave and return in tune. Transpose down until the peak feels easy, then listen for the octave on both sides of it.",
+  "defaultVariationId": "legacy-0",
+  "variations": [
+    {
+      "id": "legacy-0",
+      "name": "Ah",
+      "mode": "silent",
+      "description": "Keep the upper notes connected. Sing one long ah and let your jaw move freely as you pass the octave."
+    },
+    {
+      "id": "legacy-1",
+      "name": "Oo",
+      "mode": "silent",
+      "description": "Practise a quiet turn at the peak. Sustain a rounded oo and keep the highest note light."
+    },
+    {
+      "id": "legacy-2",
+      "name": "Oh",
+      "mode": "silent",
+      "description": "Make the two octave notes match. Hold one pure oh without closing into oo on the descent."
+    },
+    {
+      "id": "legacy-3",
+      "name": "Ee",
+      "mode": "silent",
+      "description": "Keep the high third clear. Sing a continuous ee with relaxed lips and listen for the same vowel a full octave lower."
+    }
+  ],
+  "pieces": [
+    { "noteInput": "c e g c5 | e5 c5 g e | c", "lyricsInput": "" },
+    { "noteInput": "c# f g# c#5 | f5 c#5 g# f | c#", "lyricsInput": "" },
+    { "noteInput": "d f# a d5 | f#5 d5 a f# | d", "lyricsInput": "" }
+  ]
+}

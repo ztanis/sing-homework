@@ -106,7 +106,7 @@ test('teacher orders and shares a list', async ({ page, browser }) => {
   await page.locator('button[type=submit]').click()
   await expect(page.getByText('teacher@example.org')).toBeVisible()
   await button('Exercises').click()
-  await button('Lists').click()
+  await expect(button('Lists')).toHaveCount(0)
   await button('New list').click()
   await page.getByLabel('List name').fill('Warmups')
   await page.getByRole('checkbox', { name: /siren/i }).check()

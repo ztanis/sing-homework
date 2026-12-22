@@ -7,7 +7,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { BackwardIcon, ForwardIcon, PlayIcon, StopIcon } from '@heroicons/react/24/solid'
 import { Cog6ToothIcon, MinusIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { useI18n } from '../i18n'
-import { blankPiece, content, download, normalize, presets, range, readPiece, transpose } from '../lib/music'
+import { blankPiece, content, download, normalize, range, readPiece, transpose } from '../lib/music'
+import { localizePreset, presetNames, presetsFor } from '../lib/presets'
 import { fetchSharedExercise } from '../lib/exercisesApi'
 import type { Exercise, Piece } from '../types/exercise'
 import { Score } from './Score'
@@ -30,7 +31,6 @@ type Panel =
   | 'replace'
 const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 const slug = (e: Exercise) => e.id.replace(/^preset:/, '')
-const linked = (hash: URLSearchParams) => presets.find((e) => slug(e) === hash.get('exercise'))
 function settings(hash: URLSearchParams, exercise: Exercise) {
   const variant = hash.get('variation') ?? (hash.has('variant') ? 'legacy-' + hash.get('variant') : undefined)
   const shift = Number(hash.get('transpose'))
@@ -60,10 +60,14 @@ export default function MusicNotation() {
     !initial.has('list') && initial.has('shared') ? 'loading' : 'ready'
   )
   const [shared, setShared] = useState<Exercise>()
-  const [exercise, setExercise] = useState<Exercise>(() => {
+  const presets = useMemo(() => presetsFor(locale), [locale])
+  const linked = (hash: URLSearchParams) => presets.find((e) => slug(e) === hash.get('exercise'))
+  const defaultPreset = presets.find((e) => e.id === 'preset:1-2-3-4-5-4-3-2-1') ?? presets[0]
+  const [working, setExercise] = useState<Exercise>(() => {
     const stored = readStorage('currentExercise')
-    return linked(initial) ?? (stored ? normalize(JSON.parse(stored), t('app.newExercise')) : presets[0])
+    return linked(initial) ?? (stored ? normalize(JSON.parse(stored), t('app.newExercise')) : defaultPreset)
   })
+  const exercise = useMemo(() => localizePreset(working, locale), [working, locale])
   const [prefs, setPrefs] = useState(() => settings(initial, exercise))
   const { speed, lower, auto, pauseToRepeat, shift, variant } = prefs
   const [editing, setEditing] = useState(() => !exercise.pieces[0].noteInput.trim())
@@ -71,6 +75,7 @@ export default function MusicNotation() {
   const [index, setIndex] = useState(0)
   const [panel, setPanel] = useState<Panel | null>(initial.has('list') ? 'list' : null)
   const [context, setContext] = useState<{ list: PracticeList; index: number; scrollTop?: number }>()
+  const [hasLists, setHasLists] = useState(false)
   const [listMatches, setListMatches] = useState(false)
   const [listToken, setListToken] = useState(initial.get('list') ?? '')
   const nextExercise = context?.list.rows.findIndex((e, i) => i > context.index && !!e) ?? -1
@@ -155,8 +160,6 @@ export default function MusicNotation() {
   )
   const cloudId = fromLink?.shareId ?? (library.user && owned?.source === 'cloud' ? owned.shareId : undefined)
   const shareable = !dirty && !!(preset || cloudId)
-  const displayName = (e: Exercise) =>
-    e.id === 'preset:1-2-3-4-5-4-3-2-1' && e.name === e.id.slice(7) ? t('scale') : e.name
   const saveToCloud = !!library.user && exercise.source === 'memory'
   const saveLabel = saveToCloud
     ? t('saveToCloud')
@@ -333,7 +336,7 @@ export default function MusicNotation() {
     close()
   }
   function details(action: 'save' | 'details') {
-    setName(displayName(exercise))
+    setName(exercise.name)
     setDescription(exercise.description ?? '')
     open(action)
   }
@@ -341,7 +344,7 @@ export default function MusicNotation() {
     if (!name.trim()) return
     const draft = { ...exercise, name: name.trim(), description: description.trim() || undefined }
     if (panel === 'details') {
-      setExercise({ ...draft, name: draft.name === displayName(exercise) ? exercise.name : draft.name })
+      setExercise(draft)
       close()
       return
     }
@@ -408,12 +411,13 @@ export default function MusicNotation() {
       onClick={() => {
         if (player.playing) return player.stop()
         if (player.status === 'error') return player.retry()
-        const queue = scores.slice(index, auto && !editing ? undefined : index + 1)
+        const playSequence = auto && !editing
+        const queue = scores.slice(index, playSequence ? undefined : index + 1)
         void player.play(
           queue.map((s) => s.pitches),
-          prefs,
+          { speed, lower, pauseToRepeat: playSequence && pauseToRepeat },
           (i) => setIndex(index + i),
-          (i) => pitchHistory.start(displayName(exercise), index + i + 1, queue[i].pitches)
+          (i) => pitchHistory.start(exercise.name, index + i + 1, queue[i].pitches)
         )
       }}
     >
@@ -429,7 +433,10 @@ export default function MusicNotation() {
         : t('piece.play')}
     </button>
   )
-  const tab = libraryTab ?? (library.items.length || library.user ? 'mine' : 'presets')
+  const tabs = (['mine', 'lists', 'presets'] as const).filter(
+    (key) => key === 'presets' || (key === 'mine' ? personal.length > 0 : hasLists)
+  )
+  const tab = tabs.find((key) => key === libraryTab) ?? (personal.length ? 'mine' : 'presets')
   const search = query.trim().toLowerCase()
   function chooseTab(next: 'mine' | 'lists' | 'presets') {
     setLibraryTab(next)
@@ -453,7 +460,7 @@ export default function MusicNotation() {
           .map((g) => ({
             ...g,
             items: search
-              ? g.items.filter((e) => (displayName(e) + ' ' + e.name).toLowerCase().includes(search))
+              ? g.items.filter((e) => presetNames(e).some((name) => name.toLowerCase().includes(search)))
               : g.items,
           }))
       : []
@@ -503,10 +510,9 @@ export default function MusicNotation() {
           </nav>
         )}
         <Banner
-          title={displayName(exercise)}
+          title={exercise.name}
           description={exercise.description}
           tag={
-            (preset ? t('warmup') + '　/　' : '') +
             t('exercise.tag.' + exercise.source) +
             (dirty ? ' · ' + t('unsaved') : '')
           }
@@ -803,7 +809,7 @@ export default function MusicNotation() {
           scrollTop={context?.scrollTop}
           position={context?.list.token === listToken ? context.index : undefined}
           library={library}
-          display={displayName}
+          presets={presets}
           query=""
           select={selectList}
           close={close}
@@ -824,11 +830,11 @@ export default function MusicNotation() {
             ) : (
               <button
                 className="btn primary"
-                aria-label={t('app.newExercise')}
+                aria-label={c('New Exercise', 'Додати вправу')}
                 onClick={() => replace(normalize({}, t('app.newExercise')), true)}
               >
                 <PlusIcon />
-                {c('New', 'Нова')}
+                {c('New', 'Додати')}
               </button>
             )
           }
@@ -849,7 +855,7 @@ export default function MusicNotation() {
             </div>
           ) : (
             <div className="library-tabs">
-              {(['mine', 'lists', 'presets'] as const).map((key) => (
+              {tabs.map((key) => (
                 <button key={key} aria-pressed={tab === key} onClick={() => chooseTab(key)}>
                   {key === 'lists' ? c('Lists', 'Списки') : t(key)}
                 </button>
@@ -857,25 +863,22 @@ export default function MusicNotation() {
             </div>
           )}
           <div className="library-results" ref={results}>
-            {(tab === 'lists' || search) && (
-              <Lists
-                key={library.user?.id}
-                library={library}
-                display={displayName}
-                query={query}
-                select={selectList}
-                close={close}
-                browse={() => open('library')}
-                header={listHeader}
-                moreSearchResults={setListMatches}
-              />
-            )}
+            <Lists
+              key={library.user?.id}
+              library={library}
+              presets={presets}
+              query={query}
+              select={selectList}
+              close={close}
+              browse={() => chooseTab('lists')}
+              header={listHeader}
+              visible={tab === 'lists' || !!search}
+              onAvailabilityChange={setHasLists}
+              moreSearchResults={setListMatches}
+            />
             {library.busy && <p>{t('auth.working')}</p>}
             {(library.error || message) && <p role="alert">{message || library.error}</p>}
             {search && !listMatches && groups.every((g) => !g.items.length) && <p>{t('noMatch')}</p>}
-            {!search && tab === 'mine' && !library.busy && !library.items.length && (
-              <p>{c('Your saved exercises will appear here.', 'Тут з’являться ваші збережені вправи.')}</p>
-            )}
             {groups
               .filter((g) => g.items.length)
               .map((g) => (
@@ -884,12 +887,12 @@ export default function MusicNotation() {
                   {g.items.map((e) => (
                     <div key={e.id} className="row entry">
                       <button aria-current={e.id === exercise.id || undefined} onClick={() => replace(e)}>
-                        {displayName(e)}
+                        {e.name}
                       </button>
                       {e.source !== 'preset' && (
                         <button
                           className="icon"
-                          aria-label={c('Actions for ', 'Дії для ') + displayName(e)}
+                          aria-label={c('Actions for ', 'Дії для ') + e.name}
                           onClick={() => setActions(e)}
                         >
                           •••
@@ -919,7 +922,7 @@ export default function MusicNotation() {
             )}
           </div>
           {actions && (
-            <Modal title={displayName(actions)} close={() => setActions(undefined)}>
+            <Modal title={actions.name} close={() => setActions(undefined)}>
               <div className="grid gap-2">
                 <button
                   className="btn"
@@ -975,7 +978,7 @@ export default function MusicNotation() {
             disabled={library.busy}
             onClick={async () => {
               if (await library.change(remove, true)) {
-                if (remove.id === exercise.id && !dirty) replace(presets[0])
+                if (remove.id === exercise.id && !dirty) replace(defaultPreset)
                 open('library')
               }
             }}

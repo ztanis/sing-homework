@@ -1,0 +1,26 @@
+{
+  "name": "Descending steps · 5-4-3-2-1",
+  "description": "Beginner · Learn to start above the home note and stay in tune on the way down. Hear the first pitch before you enter and give the last note a full beat.",
+  "defaultVariationId": "solfege",
+  "variations": [
+    {
+      "id": "solfege",
+      "name": "Sol–fa–mi–re–do",
+      "mode": "custom",
+      "description": "Learn where the small step falls. Sing fa to mi just a half step apart.",
+      "text": "sol fa mi re do"
+    },
+    {
+      "id": "noo",
+      "name": "Noo",
+      "mode": "custom",
+      "description": "Keep the lower notes clear. Touch the N lightly and keep the oo as audible at the bottom as at the top.",
+      "text": "noo noo noo noo noo"
+    }
+  ],
+  "pieces": [
+    { "noteInput": "g f e d | c", "lyricsInput": "" },
+    { "noteInput": "g# f# f d# | c#", "lyricsInput": "" },
+    { "noteInput": "a g f# e | d", "lyricsInput": "" }
+  ]
+}
