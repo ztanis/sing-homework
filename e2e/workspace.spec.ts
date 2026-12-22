@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('practice and edit keep the same piece', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?practice')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await expect(page.locator('.vf-stavenote')).toHaveCount(9)
   await button('Playback settings').click()
@@ -76,7 +76,7 @@ test('auto play follows the score and stops on edit', async ({ page }) => {
 for (const locale of ['en', 'uk'])
   test('responsive workspace ' + locale, async ({ page }) => {
     await page.addInitScript((lang) => localStorage.setItem('locale', lang), locale)
-    await page.goto('/')
+    await page.goto('/?practice')
     await expect(page.locator('.vf-stavenote')).toHaveCount(9)
     for (const width of [1360, 390, 320, 768]) {
       await page.setViewportSize({ width, height: width > 900 ? 900 : 844 })
@@ -104,7 +104,7 @@ for (const locale of ['en', 'uk'])
   })
 
 test('practice link restores settings and edited presets cannot be shared', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?practice')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await button('Playback settings').click()
   await page.getByLabel('Sing with').selectOption('1')
@@ -152,7 +152,7 @@ test('notation handles long phrases, flats, and the full preset range', async ({
 test('piano failure keeps the staff visible and offers a working retry', async ({ page }) => {
   const fail = (route: import('@playwright/test').Route) => route.abort()
   await page.route('https://tonejs.github.io/**', fail)
-  await page.goto('/')
+  await page.goto('/?practice')
   const retry = page.getByRole('button', { name: 'Retry' })
   await expect(retry).toBeVisible()
   await expect(page.locator('.vf-stavenote')).toHaveCount(9)
@@ -164,7 +164,7 @@ test('piano failure keeps the staff visible and offers a working retry', async (
 test('keyboard access and piano selection survive rotation and navigation', async ({ page }) => {
   const portrait = { width: 390, height: 844 }
   await page.setViewportSize(portrait)
-  await page.goto('/')
+  await page.goto('/?practice')
   const gear = page.getByRole('button', { name: 'Playback settings' })
   const piano = page.getByLabel('Piano')
   await gear.focus()
@@ -192,7 +192,7 @@ test('keyboard access and piano selection survive rotation and navigation', asyn
 })
 
 test('toggling the panel keeps playback running until a setting changes', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?practice')
   const gear = page.getByRole('button', { name: 'Playback settings' })
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   const notes = page.locator('.vf-stavenote')
@@ -225,7 +225,7 @@ test('repeat turns match the preceding piece with a second on either side', asyn
       start.apply(this, args)
     }
   })
-  await page.goto('/')
+  await page.goto('/?practice')
   await page.getByRole('button', { name: 'Playback settings' }).click()
   const pause = page.getByRole('switch', { name: 'Pause to repeat' })
   const auto = page.getByRole('switch', { name: 'Auto play' })
@@ -320,7 +320,7 @@ test('teacher shares a cloud exercise with signed-out students', async ({ page, 
     localStorage.setItem('currentExercise', JSON.stringify(local))
     localStorage.setItem('exercises', JSON.stringify([local]))
   }, exercise)
-  await page.goto('/')
+  await page.goto('/?practice')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await button('Sign in').click()
   await page.locator('#auth-email').fill('teacher@example.org')

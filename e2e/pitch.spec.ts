@@ -251,6 +251,7 @@ test('history keeps only the match on one beat after silence and Stop on a phone
 async function singTriads(page: Page, melodies: number[][], delay: number) {
   // Replace the test oscillator with a synthetic vowel when each turn starts.
   // The actual microphone path, filters, pitch detector and timing remain in use.
+  await page.locator('.repeat-cue').waitFor({ state: 'attached' })
   await page.evaluate(
     ({ melodies, delay }) => {
       let turn = 0

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('open and close the exercises menu', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?practice')
   const open = page.getByRole('button', { name: 'Exercises', exact: true })
   await open.click()
   await page.getByRole('button', { name: 'Close' }).click()
@@ -11,7 +11,7 @@ test('open and close the exercises menu', async ({ page }) => {
 test('JSON tools follow the development flag independently of practice links', async ({ page }) => {
   const enabled = process.env.export_import_enabled === 'true'
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  await page.goto('/')
+  await page.goto('/?practice')
   await button('Exercises').click()
   await expect(button('Import')).toHaveCount(enabled ? 1 : 0)
   await expect(page.locator('input[type=file]')).toHaveCount(enabled ? 1 : 0)
@@ -37,7 +37,7 @@ test('mobile library keeps navigation visible and searches across tabs', async (
       )
     )
   })
-  await page.goto('/')
+  await page.goto('/?practice')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await button('Exercises').click()
   await button('Warmup 299').scrollIntoViewIfNeeded()

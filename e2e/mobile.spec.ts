@@ -31,14 +31,14 @@ for (const locale of ['en', 'uk']) {
     test(`controls fit at ${width}px in ${locale}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
       await page.addInitScript(lang => localStorage.setItem('locale', lang), locale)
-      await page.goto('/')
+      await page.goto('/?practice')
       await expect(page.locator('h1')).toBeVisible()
       const title = 'LongTitle'.repeat(12)
       await page.evaluate(name => {
         const exercise = JSON.parse(localStorage.getItem('currentExercise')!)
         localStorage.setItem('currentExercise', JSON.stringify({ ...exercise, name }))
       }, title)
-      await page.goto('/')
+      await page.goto('/?practice')
       await expect(page.locator('h1')).toHaveText(title)
       const button = (name: string) => page.getByRole('button', { name, exact: true }).first()
       const gear = button(locale === 'en' ? 'Playback settings' : 'Налаштування відтворення')

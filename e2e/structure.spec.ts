@@ -98,7 +98,7 @@ test('teacher orders and shares a list', async ({ page, browser }) => {
     saved = { ...body, id: '1', share_id: token }
     return route.fulfill({ json: saved })
   })
-  await page.goto('/')
+  await page.goto('/?practice')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await button('Sign in').click()
   await page.locator('#auth-email').fill('teacher@example.org')
