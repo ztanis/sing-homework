@@ -8,10 +8,13 @@ export function pitch(note: string) {
   return Number(note.slice(-1)) * 12 + names.indexOf(note[0]) + offset
 }
 
+export function pitchName(n: number) {
+  return names[((n % 12) + 12) % 12] + Math.floor(n / 12)
+}
+
 export function transpose(note: string, steps: number) {
   if (!steps || note === '|') return note
-  const n = pitch(note) + steps
-  return names[((n % 12) + 12) % 12] + Math.floor(n / 12)
+  return pitchName(pitch(note) + steps)
 }
 
 export function readPiece(piece: Piece, steps = 0, variant?: string) {
@@ -27,11 +30,14 @@ export function readPiece(piece: Piece, steps = 0, variant?: string) {
   return { notes, pitches, lyrics, invalid, token: tokens[invalid] }
 }
 
+export function noteLabel(n: string) {
+  return n[0].toUpperCase() + n.slice(1).replace('#', '♯').replace('b', '♭')
+}
+
 export function range(pitches: string[]) {
   if (!pitches.length) return '—'
   const sorted = [...pitches].sort((a, b) => pitch(a) - pitch(b))
-  const label = (n: string) => n[0].toUpperCase() + n.slice(1).replace('#', '♯').replace('b', '♭')
-  return [...new Set([label(sorted[0]), label(sorted[sorted.length - 1])])].join(' – ')
+  return [...new Set([noteLabel(sorted[0]), noteLabel(sorted[sorted.length - 1])])].join(' – ')
 }
 
 export function blankPiece(id = 1): Piece {

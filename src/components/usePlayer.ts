@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import * as Tone from 'tone'
+import { createMicrophone, type Microphone } from '../lib/singing'
 
 export const beatDuration = (speed: number) => 0.6 / speed
 
 export function usePlayer() {
   const sampler = useRef<Tone.Sampler>()
+  const microphone = useRef<Microphone>()
+  const [micStatus, setMicStatus] = useState<'off' | 'requesting' | 'ready' | 'unavailable'>('off')
+  const [sung, setSung] = useState<string | null>(null)
   const session = useRef(0)
   const [attempt, retry] = useState(0)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -31,6 +35,8 @@ export function usePlayer() {
       active = false
       session.current++
       Tone.getTransport().stop().cancel()
+      microphone.current?.close()
+      microphone.current = undefined
       piano.dispose()
     }
   }, [attempt])
@@ -38,16 +44,60 @@ export function usePlayer() {
   function stop() {
     session.current++
     Tone.getTransport().stop().cancel()
+    microphone.current?.close()
+    microphone.current = undefined
+    setMicStatus('off')
     sampler.current?.releaseAll()
     setPlaying(false)
     setRepeating(false)
     setBeat(-1)
   }
 
+  // Background tabs can suspend the animation frames that end a turn.
+  useEffect(() => {
+    if (micStatus !== 'ready' && micStatus !== 'requesting') return
+    const hide = () => {
+      if (document.hidden) stop()
+    }
+    document.addEventListener('visibilitychange', hide)
+    window.addEventListener('pagehide', stop)
+    return () => {
+      document.removeEventListener('visibilitychange', hide)
+      window.removeEventListener('pagehide', stop)
+    }
+  }, [micStatus])
+
+  async function prepareMicrophone(id: number) {
+    setMicStatus('requesting')
+    let stream: MediaStream | undefined
+    const unavailable = () => {
+      if (session.current !== id) return
+      microphone.current?.close()
+      microphone.current = undefined
+      setMicStatus('unavailable')
+    }
+    try {
+      // Prefer unprocessed singing over speech-oriented noise gates and gain changes.
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
+      })
+      if (session.current !== id) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
+      microphone.current = createMicrophone(stream, setSung, unavailable)
+      setMicStatus('ready')
+    } catch {
+      stream?.getTracks().forEach((track) => track.stop())
+      unavailable()
+    }
+  }
+
   async function play(
     sequence: string[][],
     { speed, lower, pauseToRepeat }: { speed: number; lower: boolean; pauseToRepeat: boolean },
-    select: (i: number) => void
+    select: (i: number) => void,
+    startAttempt: (index: number) => (beat: number, note: string) => void
   ) {
     if (status !== 'ready') return
     stop()
@@ -56,6 +106,11 @@ export function usePlayer() {
     try {
       await Tone.start()
       if (id !== session.current) return
+      // The queue contains only the current piece in Edit and when Auto play is off.
+      if (pauseToRepeat && sequence[0]?.length && sequence[1]?.length) {
+        await prepareMicrophone(id)
+        if (id !== session.current) return
+      }
       const transport = Tone.getTransport()
       const draw = Tone.getDraw()
       const interval = beatDuration(speed)
@@ -64,6 +119,7 @@ export function usePlayer() {
         transport.scheduleOnce((time) => {
           draw.schedule(() => {
             if (session.current !== id) return
+            microphone.current?.pause()
             setRepeating(false)
             setBeat(-1)
           }, time)
@@ -86,6 +142,11 @@ export function usePlayer() {
               }
               draw.schedule(() => {
                 if (session.current !== id) return
+                if (silent && !i && microphone.current) {
+                  microphone.current.listen(time, interval, pitches.length, lower ? 12 : 0, startAttempt(index))
+                }
+                // Don't show the last vowel against a new target while its pitch settles.
+                if (silent && note !== pitches[i - 1]) setSung(null)
                 if (!silent && !i) select(index)
                 setRepeating(silent)
                 setBeat(i)
@@ -118,5 +179,5 @@ export function usePlayer() {
     }
   }
 
-  return { beat, playing, repeating, status, stop, play, retry: () => retry((n) => n + 1) }
+  return { beat, playing, repeating, micStatus, sung, status, stop, play, retry: () => retry((n) => n + 1) }
 }

@@ -5,6 +5,7 @@ import { useI18n } from '../i18n'
 import { blankPiece, content, download, normalize, presets, range, readPiece, transpose } from '../lib/music'
 import type { Exercise, Piece } from '../types/exercise'
 import { Score } from './Score'
+import { PitchHistory, usePitchHistory } from './PitchHistory'
 import { Modal } from './Modal'
 import { WorkspaceHeader, Banner, Wave } from './WorkspaceHeader'
 import { beatDuration, usePlayer } from './usePlayer'
@@ -37,6 +38,7 @@ export default function MusicNotation() {
   const { t, locale } = useI18n()
   const library = useExercises()
   const player = usePlayer()
+  const pitchHistory = usePitchHistory()
   const [initial] = useState(() => new URLSearchParams(location.hash.slice(1)))
   const [exercise, setExercise] = useState<Exercise>(() => {
     const stored = localStorage.getItem('currentExercise')
@@ -273,7 +275,8 @@ export default function MusicNotation() {
         void player.play(
           queue.map((s) => s.pitches),
           prefs,
-          (i) => setIndex(index + i)
+          (i) => setIndex(index + i),
+          (i) => pitchHistory.start(displayName(exercise), index + i + 1, queue[i].pitches)
         )
       }}
     >
@@ -342,7 +345,13 @@ export default function MusicNotation() {
               <p>{editing ? t('live') : `${index + 1} ${t('of')} ${pieces.length}`}</p>
             </div>
             {playable ? (
-              <Score notes={score.notes} lyrics={score.lyrics} beat={player.repeating ? -1 : player.beat} />
+              <Score
+                notes={score.notes}
+                lyrics={score.lyrics}
+                beat={player.repeating ? -1 : player.beat}
+                repeatBeat={player.repeating && player.micStatus === 'ready' ? player.beat : -1}
+                sung={player.sung}
+              />
             ) : (
               <p className="empty" role="status">
                 {score.invalid >= 0
@@ -350,6 +359,8 @@ export default function MusicNotation() {
                   : t('error.notes.empty')}
               </p>
             )}
+            {player.micStatus === 'requesting' && <p role="status">{t('micRequest')}</p>}
+            {player.micStatus === 'unavailable' && <p role="status">{t('micUnavailable')}</p>}
             {player.status === 'error' && <p role="alert">{t('audioFailed')}</p>}
             {editing ? (
               <div className="editor">
@@ -509,20 +520,27 @@ export default function MusicNotation() {
                     </div>
                   </div>
                   {piano}
-                  <div className="repeat-option">
-                    <button
-                      className="pair toggle"
-                      role="switch"
-                      aria-checked={pauseToRepeat}
-                      aria-describedby="repeat-hint"
-                      onClick={() => updatePrefs({ pauseToRepeat: !pauseToRepeat })}
-                    >
-                      {t('pauseToRepeat')}
-                      <span />
-                    </button>
-                    <p id="repeat-hint">{t('repeatHint')}</p>
-                  </div>
+                  {auto && (
+                    <div className="repeat-option">
+                      <button
+                        className="pair toggle"
+                        role="switch"
+                        aria-checked={pauseToRepeat}
+                        aria-describedby="repeat-hint"
+                        onClick={() => updatePrefs({ pauseToRepeat: !pauseToRepeat })}
+                      >
+                        {t('pauseToRepeat')}
+                        <span />
+                      </button>
+                      <p id="repeat-hint">{t('repeatHint')}</p>
+                    </div>
+                  )}
                 </div>
+                <PitchHistory
+                  attempts={pitchHistory.attempts}
+                  clear={pitchHistory.clear}
+                  repeating={player.repeating}
+                />
               </>
             )}
           </article>

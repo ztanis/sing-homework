@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Accidental, Annotation, Factory, Voice } from 'vexflow'
+import { PitchFeedback, type ScoreLayout, type NotePosition } from './PitchFeedback'
 import { useI18n } from '../i18n'
 
 type Measure = { start: number; notes: string[]; width: number }
@@ -37,6 +38,7 @@ function layout(notes: string[], lyrics: string[], width: number) {
 function draw(container: HTMLDivElement, notes: string[], lyrics: string[]) {
   const width = container.clientWidth - 4
   if (width <= 0) return
+  const positions: NotePosition[] = []
   const lines = layout(notes, lyrics, width)
   const top = notes.some((n) => /[78]$/.test(n)) ? 84 : notes.some((n) => /6$/.test(n)) ? 40 : 9
   const lineHeight =
@@ -81,11 +83,36 @@ function draw(container: HTMLDivElement, notes: string[], lyrics: string[]) {
         .joinVoices([voice])
         .format([voice], Math.max(12, x - stave.getNoteStartX() - 12))
       voice.draw(context, stave)
+      ticks.forEach((tick, i) =>
+        positions.push({
+          x: (tick.getNoteHeadBeginX() + tick.getNoteHeadEndX()) / 2,
+          y: tick.getYs()[0],
+          top: stave.getYForLine(0),
+          spacing: stave.getSpacingBetweenLines(),
+          written: m.notes[i],
+        })
+      )
     })
   })
+  const svg = container.querySelector('svg')
+  if (svg) return { svg, positions }
 }
 
-export function Score({ notes, lyrics, beat }: { notes: string[]; lyrics: string[]; beat: number }) {
+export function Score({
+  notes,
+  lyrics,
+  beat,
+  repeatBeat,
+  sung,
+}: {
+  notes: string[]
+  lyrics: string[]
+  beat: number
+  repeatBeat: number
+  sung: string | null
+}) {
+  const [geometry, setGeometry] = useState<ScoreLayout>()
+  const [scrollLeft, setScrollLeft] = useState(0)
   const ref = useRef<HTMLDivElement>(null)
   const [failed, setFailed] = useState(false)
   const { t } = useI18n()
@@ -98,10 +125,11 @@ export function Score({ notes, lyrics, beat }: { notes: string[]; lyrics: string
       width = container.clientWidth
       container.replaceChildren()
       try {
-        draw(container, notes, lyrics)
+        setGeometry(draw(container, notes, lyrics))
         setFailed(false)
       } catch {
         container.replaceChildren()
+        setGeometry(undefined)
         setFailed(true)
       }
     }
@@ -111,21 +139,25 @@ export function Score({ notes, lyrics, beat }: { notes: string[]; lyrics: string
     return () => observer.disconnect()
   }, [notes, lyrics])
   useEffect(() => {
-    const note = ref.current?.querySelectorAll('.vf-stavenote')[beat]
+    const note = ref.current?.querySelectorAll('.vf-stavenote')[repeatBeat >= 0 ? repeatBeat : beat]
     if (!note) return
-    note.classList.add('sounding')
+    if (beat >= 0) note.classList.add('sounding')
     note.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     return () => note.classList.remove('sounding')
-  }, [beat, notes])
+  }, [beat, repeatBeat, geometry])
   return (
     <>
       <div
         ref={ref}
+        onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}
         id="score"
         className="staff"
         role="img"
         aria-label={notes.join(' ') + ' ' + lyrics.join(' ')}
       />
+      {geometry && repeatBeat >= 0 && (
+        <PitchFeedback layout={geometry} beat={repeatBeat} sung={sung} scrollLeft={scrollLeft} />
+      )}
       {failed && <p role="alert">{t('error.render.fallback')}</p>}
     </>
   )

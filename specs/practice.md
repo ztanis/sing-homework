@@ -34,15 +34,46 @@ Opening or closing the panel keeps playback and the current values intact. The p
 | Sing with | Original lyrics | Appears when variants exist. The selected variant replaces the displayed lyrics across all pieces. |
 | Speed | 1× | 0.25× through 2× in 0.25× steps. |
 | Transpose | 0 | Move the score, displayed ranges and playback by up to 12 semitones either way. Press the number to reset. |
-| Piano | As written | Octave lower changes only the sound. |
+| Piano | As written | Octave lower plays the piano one octave below the written score. |
 | Auto play | Off | Continue from the selected piece through the remaining sequence. |
-| Pause to repeat | Off | With Auto play enabled, allow one second before and one second after a silent turn as long as the preceding piece. |
+| Pause to repeat | Off | Visible only while Auto play is enabled. The hint explains that pitch detection is experimental and may be inaccurate. Allow one second before and one second after a silent turn as long as the preceding piece. |
 
 During **Your turn**, the score stays on the piece just played, the note highlight clears and the progress bar runs again without piano. The singing turn lasts exactly the number of pitches multiplied by 0.6 seconds divided by the speed multiplier. For example, nine pitches give 5.4 seconds at 1× and 7.2 seconds at 0.75×. The two one-second delays are fixed at every speed. They bring total silence to 7.4 and 9.2 seconds respectively. The usual half-second gap is omitted. The pause only occurs before another playable piece. Single-piece playback, Edit preview and the end of a sequence have no repeat pause. Stop cancels the silence and all queued playback.
 
 Changing any setting stops playback. Settings leave the written exercise unchanged. Opening another exercise from the list retains speed, transpose, piano, auto play and Pause to repeat, and resets the lyrics choice.
 
 While samples load, the play button is disabled. A loading failure leaves the score visible and offers **Retry** for a playable piece. Retry reloads samples, then the singer presses Play. An empty or invalid piece displays a notation message and disables playback.
+
+### Automatic pitch feedback
+
+[Matching note](design/implemented/pitch-match.png) · [Different note](design/implemented/pitch-different.png) · [Compact staff](design/implemented/pitch-compact.png) · [Wrapped mobile score](design/implemented/pitch-wrapped.png)
+
+When a sequence includes a repeat turn, Play requests microphone access before starting the audio clock. Opening a link, previewing a piece in Edit or playing without an upcoming repeat skips the request. Permission denial or unavailable input displays a recovery hint and preserves all singing turns. The app does not prompt again between pieces.
+
+- During **Your turn**, a microphone icon indicates listening. A teal pointer identifies the active beat. Silence and uncertain input leave a neutral listening message. Stable pitches appear by note name and octave.
+- Brief changes from vibrato or a transition between vowels should not add extra notes. The detector smooths the pitch before rounding it to a note. Each beat needs fresh evidence, with a short allowance for the previous sound to finish.
+- A match rings the current notehead in teal. A different pitch appears as a hollow note beside the written note or on a compact staff below the score. The comparison uses the transposed written pitch and treats enharmonic equivalents as equal. With Octave lower, the score and range stay unchanged. Live feedback and history shift sung pitches up one octave before comparison and display.
+- The microphone track is disabled during piano and both delays. The app releases it on Stop, completion or leaving Practice. Hiding the page while microphone access is pending or active stops the session.
+- The detector runs locally. Neither audio nor detected notes enter exercise data, saved settings, exports or links.
+
+### Singing history
+
+[Desktop review](design/implemented/history.png) · [Mobile correction](design/implemented/history-mobile.png)
+
+During each microphone-enabled singing turn, a new attempt appears below playback and any expanded settings. Attempts are labeled by exercise, piece and attempt number, newest first. Each staff preserves the transposed written pitches at the time of the attempt.
+
+| Mark | Meaning |
+| --- | --- |
+| Black note | Written target for this beat |
+| Green note and ✓ | Sung pitch matched the target, including octave |
+| Red note and ↑ or ↓ | Sung pitch was higher or lower than the target |
+| Black note alone | No stable pitch detected yet |
+
+If an entire turn finishes without a stable pitch, a message suggests checking the microphone and holding a vowel. The written notes remain visible.
+
+Once a beat matches, history keeps just that match and ignores other pitches on the same beat. Holding a pitch adds one note per beat. Stopping, replaying, navigating or changing settings preserves earlier attempts. History stays in page memory until Clear history or reload. Clear history is disabled during the singing turn.
+
+See the [pitch feedback tasks](tasks-pitch-feedback.md) and [browser tests](../e2e/pitch.spec.ts).
 
 ## Sharing
 

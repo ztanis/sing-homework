@@ -17,7 +17,17 @@ A student may remember the warm-up from a lesson but forget the starting pitch, 
 3. Press **Play** on **Piece 1**. Listen once, then sing along. Try **0.75×** if you need more time between notes.
 4. Use **Transpose** to move the exercise up or down in semitones. To hear a lower piano reference while keeping the written notes unchanged, choose **Piano → Octave lower**. Select the gear again to hide the settings without interrupting playback.
 5. Turn on **Auto play** to continue through the remaining pieces hands-free.
-6. To sing each piece on your own, enable **Pause to repeat** in **Playback settings**. After one second, **Your turn** appears for the full length of the piece. The next piece starts one second after the cue disappears.
+6. To sing each piece on your own, turn on **Auto play** to reveal **Pause to repeat** in **Playback settings**, then enable it. After one second, **Your turn** appears for the full length of the piece. The next piece starts one second after the cue disappears.
+
+### See the notes you sing
+
+With **Auto play** and **Pause to repeat** on, start on a piece that has another playable piece after it. Press **Play** and allow microphone access when prompted. Pitch feedback starts automatically during **Your turn**. Pitch detection is experimental and may be inaccurate. A teal ring marks a match. A hollow note shows a different pitch, and the label gives both note names. If space is tight, a small staff appears below the score.
+
+**Singing history** appears below the playback controls and settings as you sing. Read each black target note followed by what you sang. Green ✓ means a match. Red ↑ or ↓ means you sang higher or lower. Once you match a beat, history keeps only that match. Review earlier attempts after playback or select **Clear history** to start fresh.
+
+The octave counts. For example, C3 is one octave below C4. With **Octave lower**, sing C3 for a written C4. Live feedback and history show that match as C4. If the app misses notes, try holding a steady vowel close to the microphone and singing along with the moving pointer.
+
+Pitchy analyzes a single voice in your browser. Detected notes stay in memory until you clear history or reload the page. Audio is never recorded or uploaded, and history stays out of saved exercises and shared links. Declining microphone access keeps playback and the full singing interval available. To retry, allow microphone access in your browser’s site settings and press Play again. Use HTTPS or localhost for microphone access.
 
 ## Create an exercise
 
