@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exercise banner · Sing Homework</title>
+<style>
+* { box-sizing:border-box }
+body { margin:auto; padding:24px 16px; max-width:1152px; background:#faf9f6; color:#29263f; font:15px/1.45 system-ui,sans-serif }
+header, figcaption, nav { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+header { padding-bottom:16px; border-bottom:1px solid #dad7e5 }
+strong { font:28px Georgia,serif }
+button,a { color:#503db1; font:600 13px system-ui; cursor:pointer; text-decoration:none }
+button { padding:9px 16px; border:1px solid #ddd8ed; border-radius:20px; background:white }
+button[aria-pressed=true] { background:#503db1;color:white }
+figure { margin:22px 0 32px; container-type:inline-size }
+figcaption { margin-bottom:9px; font-weight:600 }
+b { color:#7566ad; margin-right:12px; font-variant-numeric:tabular-nums }
+a:hover { text-decoration:underline }
+section { position:relative; overflow:hidden; background:#e8e4fc; padding:30px 34px; border-radius:22px }
+svg { position:absolute; right:0; bottom:0; width:410px; max-width:39%; height:auto }
+article { position:relative; width:62% }
+small { font-size:11px; font-weight:750; letter-spacing:1.7px; color:#58469a; text-transform:uppercase }
+h1 { font:normal 44px/1.13 Georgia,serif; letter-spacing:-1.6px; margin:9px 0 }
+p { margin:0; color:#605c71; line-height:1.5 }
+.mobile { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),390px)); justify-content:space-evenly; gap:16px }
+.mobile figure { margin-bottom:0 }
+@container (max-width:700px) {
+  section { padding:18px; border-radius:16px }
+  article { width:100% }
+  svg { width:104px; top:-4px; right:-8px }
+  small { display:block; max-width:65%; letter-spacing:1px }
+  h1 { font-size:30px; margin:10px 0 6px; max-width:76% }
+  p { font-size:14px }
+}
+@container (max-width:360px) {
+  svg { width:98px }
+  h1 { max-width:100% }
+}
+</style>
+<header><strong>Exercise banner</strong><nav><button aria-pressed="true">Full width</button><button aria-pressed="false">Mobile</button></nav></header>
+<main></main>
+<template>
+  <figure>
+    <figcaption><span></span><a>Download SVG ↓</a></figcaption>
+    <section lang="uk">
+      <article>
+        <small>Стандартні</small>
+        <h1>Мажорна гама · Легато</h1>
+        <p>Середній рівень · З’єднайте вісім нот в одну фразу. Зверніть увагу на півтони мі–фа й сі–до та проспівайте їх без перерви у звучанні.</p>
+      </article>
+    </section>
+  </figure>
+</template>
+<script>
+const main = document.querySelector('main')
+const buttons = document.querySelectorAll('button')
+buttons.forEach((button,i) => button.onclick = () => {
+  main.classList.toggle('mobile', i === 1)
+  buttons.forEach(b => b.setAttribute('aria-pressed', b === button))
+})
+function option(name, art) {
+  const num = String(main.childElementCount+1).padStart(2,'0')
+  const figure = document.querySelector('template').content.cloneNode(true)
+  figure.querySelector('span').innerHTML = `<b>${num}</b>${name}`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 410 170" aria-hidden="true">${art}</svg>`
+  figure.querySelector('section').insertAdjacentHTML('afterbegin',svg)
+  const link = figure.querySelector('a')
+  link.download = num+'-'+name.toLowerCase().replaceAll(' ','-')+'.svg'
+  link.href = URL.createObjectURL(new Blob([svg], {type:'image/svg+xml'}))
+  main.append(figure)
+}
+const repeat = (count, draw) => Array.from({length:count}, (_,i)=>draw(i)).join('')
+const purple='#5940ba', ink='#302561', lilac='#a997f5', teal='#008679', pink='#f27293', cream='#fffaf0'
+const path = (d,fill) => `<path d="${d}" fill="${fill}"/>`
+const line = (d,color,width=2) => `<path d="${d}" stroke="${color}" stroke-width="${width}" fill="none" stroke-linecap="round"/>`
+const star = (x,y,r,c) => `<g transform="translate(${x} ${y}) scale(${r/10})">${path('M0-12 Q1-1 10 0 Q1 1 0 12 Q-1 1-10 0 Q-1-1 0-12',c)}</g>`
+option('One breath',
+  repeat(5,i=>line(`M45 ${63+i*16}H425`,'#baafe9',1.4)) +
+  path('M76 83 C110 14 287 -12 362 31 C282 -3 116 23 76 83',ink) +
+  repeat(8,i=>`<g transform="translate(${76+i*41} ${135-i*8})" fill="${[purple,purple,teal,teal,purple,purple,teal,teal][i]}">
+    ${i===0?line('M-19 0H19',ink,1.5):''}
+    <ellipse rx="13" ry="8.5" transform="rotate(-22)"/></g>`))
+option('Paper folds',
+  path('M16 176L126 47 183 176',lilac)+path('M126 47L158 176H214Z',ink)+
+  path('M110 176L245 5 296 176',purple)+path('M245 5L266 176H355Z',ink)+
+  path('M207 176L370 28 428 176',pink)+path('M370 28L381 176H440Z','#bd457e')+
+  path('M280 176L424 90V176',cream)+star(184,25,11,teal))
+option('Songbird',
+  path('M0 164L149 91 169 118 36 167 105 129Z',ink)+
+  path('M50 83Q158 112 209 48C241 8 299 26 298 69Q293 162 188 157Q109 155 50 83',purple)+
+  path('M136 144Q227 144 241 88Q268 98 296 77Q270 188 136 144',teal)+
+  path('M211 91Q132 123 67 5Q112 31 189 42Q219 47 211 91',lilac)+
+  path('M211 91Q155 82 110 34Q155 52 187 57Q215 61 211 91',cream)+
+  path('M296 54L330 45 298 66 331 74 296 72',pink)+
+  '<circle cx="270" cy="53" r="6" fill="#fff"/><circle cx="272" cy="52" r="3" fill="#302561"/>'+
+  star(359,37,15,purple)+star(385,69,8,teal)+star(347,92,6,pink))
+option('Piano keys',
+  `<g transform="translate(24 125) rotate(-17)">
+    ${repeat(10,i=>`<rect x="${i*43}" width="41" height="164" rx="6" fill="${i===4?teal:cream}"/>`)}
+    ${[1,2,4,5,6,8,9].map(i=>`<rect x="${i*43-13}" width="24" height="88" rx="4" fill="${ink}"/>`).join('')}
+   </g>`+star(118,48,17,purple)+star(156,20,7,pink))
+option('Resonance',
+  repeat(3,j=>`<g transform="translate(${[124,256,393][j]} ${[134,83,147][j]}) scale(${[.71,1,.84][j]})">
+    ${repeat(24,i=>`<ellipse cy="-51" rx="13" ry="45" transform="rotate(${i*15})" fill="none" stroke="${[teal,purple,'#d94f84'][j]}" stroke-width="1.6"/>`)}
+  </g>`))
+option('Octave steps',
+  repeat(8,i=>`<g transform="translate(${26+48*i} ${145-20*i})">
+    ${path('M0 0L34 11V200H0',i===7?teal:purple)}
+    ${path('M34 11L82 -9V200H34',ink)}
+    ${path('M0 0L48 -20L82 -9L34 11',i===7?'#79e5c4':lilac)}
+  </g>`)+star(170,38,18,pink)+star(203,18,7,purple))
+option('Constellation',
+  line('M32 126L90 81 146 99 209 29 258 72 314 49 367 106 415 83','#9182cf',1.7)+
+  [[32,126,8],[90,81,18],[146,99,10],[209,29,25],[258,72,8],[314,49,15],[367,106,28]].map(([x,y,r],i)=>star(x,y,r,[purple,teal,ink,purple,ink,pink,purple][i])).join('')+
+  repeat(22,i=>star(62+(i*137)%339,9+(i*79)%155,2+i%3,i%2?lilac:cream)))
+option('Rhythm tiles',
+  repeat(15,i=>`<g transform="translate(${50+76*(i%5)} ${-54+76*Math.floor(i/5)})">
+    ${[0,1,2,5,6,10].includes(i)?'':path(['M0 76A76 76 0 0 1 76 0V76','M0 0H76Q76 76 0 76','M0 76L76 0V76','M0 0A76 76 0 0 1 76 76A76 76 0 0 1 0 0'][i%4],[ink,teal,purple,lilac,pink,cream][i%6])}
+  </g>`))
+option('Tempo',
+  line('M45 144Q100 30 232 24T420 86',lilac,1.5)+
+  repeat(15,i=>`<g transform="translate(243 239) rotate(${-60+i*7})">${line('M0 -209V-194',purple,i%3?1.5:4)}</g>`)+
+  path('M148 180L202 4H268L329 180',purple)+path('M268 4L329 180H367L295 17',ink)+
+  path('M193 146L217 20H253L276 146',cream)+
+  repeat(9,i=>line(`M226 ${30+i*12}h18`,lilac))+
+  line('M235 163L122 27',ink,6)+path('M125 68L158 41 178 65 145 92',pink)+
+  path('M145 153H320L329 180H140',ink))
+option('Botanical duet',
+  path('M254 181Q95 204 16 81Q161 65 254 181',teal)+
+  path('M259 182Q141 139 142 6Q270 40 259 182',purple)+
+  path('M255 182Q222 62 345 -7Q375 98 255 182',lilac)+
+  path('M257 182Q303 68 435 64Q407 179 257 182',ink)+
+  path('M264 180Q353 114 437 141L428 189',pink)+
+  line('M70 101Q171 121 248 179M181 56L254 178 317 43M260 177L386 93',cream,2)+
+  star(98,40,13,pink)+star(379,26,10,teal))
+</script>
+</html>
