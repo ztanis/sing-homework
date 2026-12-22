@@ -122,9 +122,10 @@
   line-height: 26px;
 }
 .landing #people { background: #f0edff; padding-inline: 5% }
-.landing ul { margin: 20px auto 50px; width: min(100%, 1140px) }
-.landing #people > p { margin: 7px auto 25px }
-.landing #people a { margin: auto }
+.landing ul { grid-template-columns: repeat(2, 1fr); margin: 20px auto 0; width: min(100%, 960px) }
+.landing ul li { display: flex; flex-direction: column; align-items: center }
+.landing ul p { margin-bottom: 24px }
+.landing #people a { margin-top: auto }
 @media (max-width: 900px) {
   .landing nav { display: none }
   .sample { width: 95%; padding: 14px; gap: 10px }
@@ -147,7 +148,7 @@
   .sample button { width: 44px; height: 44px }
   .landing #steps, .landing #people { padding-block: 44px }
   .landing li { max-width: 360px; margin: auto }
-  .landing ul { gap: 8px; margin-bottom: 36px }
+  .landing ul { gap: 20px }
 }
 @media (max-width: 380px) {
   .landing .brand span { display: none }

@@ -18,13 +18,11 @@ const copy = {
       ['Make it yours', 'Change the key to fit your range and slow down tricky phrases.'],
       ['Sing along', 'Press Play and follow the notes and syllables. Turn on Pause to repeat to sing each phrase on your own.'],
     ],
-    groups: [
-      ['Voice teachers', 'Write an exercise once, add syllables and instructions, then send your students a homework list in lesson order.'],
-      ['Students', 'Hear the starting note again and practice exactly what your teacher assigned, even without a piano.'],
-      ['Independent singers', 'Build your own routine with scales, arpeggios and lip rolls. Save your exercises in this browser.'],
-    ],
-    account: 'Only teachers sharing custom exercises or creating homework lists need to register.',
-    link: 'Send the link directly to your students. Anyone with the link can practice without an account.',
+    teachers: 'Voice teachers',
+    teaching: 'Create exercises for your students. You only need an account to share your own exercises or create homework lists.',
+    add: 'Try adding your own exercise',
+    singers: 'Students and independent singers',
+    singing: 'Practice what your teacher assigned, warm up with a scale, or add your own exercises. No account needed.',
   },
   uk: {
     steps: 'Як це працює', people: 'Для кого', open: 'Відкрити',
@@ -37,13 +35,11 @@ const copy = {
       ['Налаштуйте звучання', 'Змініть тональність під свій діапазон і сповільніть складні фрази.'],
       ['Співайте разом', 'Натисніть кнопку відтворення та стежте за нотами й складами. Увімкніть паузу для повторення, щоб заспівати кожну фразу самостійно.'],
     ],
-    groups: [
-      ['Викладачам вокалу', 'Запишіть вправу один раз, додайте склади й підказки та надішліть учням список вправ у потрібному порядку.'],
-      ['Учням', 'Послухайте першу ноту й повторіть завдання з уроку навіть без фортепіано.'],
-      ['Для самостійних занять', 'Створіть свою програму з гам, арпеджіо й вібрацій губами. Зберігайте вправи в браузері.'],
-    ],
-    account: 'Реєстрація потрібна лише викладачам, які хочуть ділитися власними вправами або створювати списки домашніх завдань.',
-    link: 'Надішліть посилання своїм учням. Кожен, хто має посилання, може займатися без облікового запису.',
+    teachers: 'Викладачам вокалу',
+    teaching: 'Створюйте вправи для учнів. Реєстрація потрібна лише для того, щоб ділитися власними вправами або складати списки домашніх завдань.',
+    add: 'Спробуйте додати власну вправу',
+    singers: 'Учням і тим, хто займається самостійно',
+    singing: 'Виконуйте завдання викладача, розспівуйтеся за вправами з бібліотеки або додавайте власні вправи. Усе це доступно без реєстрації.',
   },
 }
 
@@ -80,7 +76,7 @@ function Sample() {
   )
 }
 
-export default function LandingPage({ resume }: { resume?: () => void }) {
+export default function LandingPage({ resume, addExercise }: { resume?: () => void; addExercise?: () => void }) {
   const { locale, setLocale, t } = useI18n()
   const words = copy[locale]
   const start = <PageLink className="start-singing" href="?practice" navigate={resume}>{words.start}<ArrowRightIcon /></PageLink>
@@ -128,12 +124,20 @@ export default function LandingPage({ resume }: { resume?: () => void }) {
         </section>
         <section id="people">
           <h2>{words.people}</h2>
-          <ul>{words.groups.map(([title, text]) =>
-            <li key={title}><h3>{title}</h3><p>{text}</p></li>
-          )}</ul>
-          <strong>{words.account}</strong>
-          <p>{words.link}</p>
-          {start}
+          <ul>
+            <li>
+              <h3>{words.teachers}</h3>
+              <p>{words.teaching}</p>
+              <PageLink className="open-app" href="?practice&new" navigate={addExercise}>
+                {words.add}<ArrowRightIcon />
+              </PageLink>
+            </li>
+            <li>
+              <h3>{words.singers}</h3>
+              <p>{words.singing}</p>
+              {start}
+            </li>
+          </ul>
         </section>
       </main>
     </div>

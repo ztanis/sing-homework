@@ -494,7 +494,20 @@ export default function MusicNotation() {
               : g.items,
           }))
       : []
-  if (welcome) return <LandingPage resume={resume} />
+  function addExercise() {
+    if (welcome) resume()
+    replace(normalize({}, t('app.newExercise')), true)
+  }
+
+  useEffect(() => {
+    const url = new URL(location.href)
+    if (!url.searchParams.has('practice') || !url.searchParams.has('new')) return
+    url.searchParams.delete('new')
+    history.replaceState(null, '', url)
+    addExercise()
+  }, [])
+
+  if (welcome) return <LandingPage resume={resume} addExercise={addExercise} />
   if (linkState === 'loading') return <main role="status">{t('openingLink')}</main>
   if (linkState === 'error')
     return (
@@ -863,7 +876,7 @@ export default function MusicNotation() {
               <button
                 className="btn primary"
                 aria-label={c('New Exercise', 'Додати вправу')}
-                onClick={() => replace(normalize({}, t('app.newExercise')), true)}
+                onClick={addExercise}
               >
                 <PlusIcon />
                 {c('New', 'Додати')}
