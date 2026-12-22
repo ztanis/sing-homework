@@ -154,6 +154,13 @@ nav,
   font: bold 24px Georgia, serif;
   letter-spacing: -1px;
 }
+.top a.brand {
+  border-radius: 12px;
+  transition: color 150ms;
+}
+.top a.brand:hover {
+  color: var(--accent);
+}
 .brand span {
   justify-content: center;
   color: white;

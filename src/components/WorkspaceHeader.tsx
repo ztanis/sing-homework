@@ -10,9 +10,11 @@ import {
 import { AuthPanel } from './AuthPanel'
 import { useI18n } from '../i18n'
 
+import { PageLink } from './PageLink'
 import { Wave } from './Wave'
 
 type HeaderProps = {
+  home: () => void
   editing: boolean
   changeMode: (edit: boolean) => void
   library: () => void
@@ -24,6 +26,7 @@ type HeaderProps = {
 }
 
 export function WorkspaceHeader({
+  home,
   editing,
   changeMode,
   library,
@@ -37,12 +40,12 @@ export function WorkspaceHeader({
   const [menu, setMenu] = useState(false)
   return (
     <header className="top">
-      <div className="brand">
+      <PageLink className="brand" href="?welcome" title={t('app.home')} navigate={home}>
         <span>
           <Wave />
         </span>
         {t('app.title')}
-      </div>
+      </PageLink>
       <button
         className="icon hamburger"
         aria-expanded={menu}

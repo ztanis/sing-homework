@@ -1,3 +1,4 @@
+import LandingPage from './LandingPage'
 import { readStorage } from '../lib/storage'
 import { Lists } from './Lists'
 import type { PracticeList } from '../lib/lists'
@@ -55,6 +56,22 @@ export default function MusicNotation() {
   const { t, locale } = useI18n()
   const library = useExercises()
   const player = usePlayer()
+  const [welcome, setWelcome] = useState(false)
+  const workspaceUrl = useRef(location.href)
+
+  function showHome() {
+    player.stop()
+    workspaceUrl.current = location.href
+    history.pushState(null, '', '?welcome')
+    setWelcome(true)
+    window.scrollTo(0, 0)
+  }
+
+  function resume() {
+    history.pushState(null, '', workspaceUrl.current)
+    setWelcome(false)
+    window.scrollTo(0, 0)
+  }
   const pitchHistory = usePitchHistory()
   const [initial] = useState(() => new URLSearchParams(location.hash.slice(1)))
   const [linkState, setLinkState] = useState(
@@ -273,12 +290,20 @@ export default function MusicNotation() {
       ? practiceUrl.hash
       : ''
   useEffect(() => {
-    if (linkState === 'ready' && location.hash !== hash) {
+    if (!welcome && linkState === 'ready' && location.hash !== hash) {
       history.replaceState(null, '', location.pathname + location.search + hash)
     }
-  }, [hash, linkState, panel])
+  }, [hash, linkState, panel, welcome])
   useEffect(() => {
-    function navigate() {
+    function onHistoryChange() {
+      const home = new URLSearchParams(location.search).has('welcome')
+      if (home && !welcome) player.stop()
+      setWelcome(home)
+    }
+    function navigate(event: HashChangeEvent) {
+      // Returning from home restores the mounted exercise, not a fresh preset.
+      if (new URL(event.oldURL).searchParams.has('welcome') ||
+          new URL(event.newURL).searchParams.has('welcome')) return
       const hash = new URLSearchParams(location.hash.slice(1))
       if (hash.has('list')) {
         setListToken(hash.get('list')!)
@@ -292,8 +317,12 @@ export default function MusicNotation() {
       const next = linked(hash)
       if (next) replace(next, false, hash)
     }
+    window.addEventListener('popstate', onHistoryChange)
     window.addEventListener('hashchange', navigate)
-    return () => window.removeEventListener('hashchange', navigate)
+    return () => {
+      window.removeEventListener('popstate', onHistoryChange)
+      window.removeEventListener('hashchange', navigate)
+    }
   })
 
   useEffect(() => {
@@ -465,6 +494,7 @@ export default function MusicNotation() {
               : g.items,
           }))
       : []
+  if (welcome) return <LandingPage resume={resume} />
   if (linkState === 'loading') return <main role="status">{t('openingLink')}</main>
   if (linkState === 'error')
     return (
@@ -478,6 +508,7 @@ export default function MusicNotation() {
   return (
     <div lang={locale}>
       <WorkspaceHeader
+        home={showHome}
         editing={editing}
         changeMode={(edit) => {
           player.stop()

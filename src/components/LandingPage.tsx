@@ -1,3 +1,4 @@
+import { PageLink } from './PageLink'
 import { ArrowRightIcon, MusicalNoteIcon, AdjustmentsHorizontalIcon, MicrophoneIcon, CheckCircleIcon } from '@heroicons/react/24/outline'
 import { PlayIcon, StopIcon } from '@heroicons/react/24/solid'
 import { useI18n } from '../i18n'
@@ -79,10 +80,10 @@ function Sample() {
   )
 }
 
-export default function LandingPage() {
+export default function LandingPage({ resume }: { resume?: () => void }) {
   const { locale, setLocale, t } = useI18n()
   const words = copy[locale]
-  const start = <a className="start-singing" href="?practice">{words.start}<ArrowRightIcon /></a>
+  const start = <PageLink className="start-singing" href="?practice" navigate={resume}>{words.start}<ArrowRightIcon /></PageLink>
   return (
     <div className="landing" lang={locale}>
       <header>
@@ -96,7 +97,7 @@ export default function LandingPage() {
           <option value="en">EN</option>
           <option value="uk">UA</option>
         </select>
-        <a className="open-app" href="?practice">{words.open}<ArrowRightIcon /></a>
+        <PageLink className="open-app" href="?practice" navigate={resume}>{words.open}<ArrowRightIcon /></PageLink>
       </header>
       <main>
         <section className="intro">
