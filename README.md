@@ -13,7 +13,7 @@ A student may remember the warm-up from a lesson but forget the starting pitch, 
 ## Try a warm-up
 
 1. Open **Exercises** and choose **Five-note scale** (1-2-3-4-5-4-3-2-1).
-2. In **Practice**, select the **Playback settings** gear to the right of **Next**. Choose **Sing with → Lip roll**.
+2. In **Practice**, choose **Sing with → Lip roll** above the score. Open **Playback settings** beside **Next** for speed and transposition.
 3. Press **Play** on **Piece 1**. Listen once, then sing along. Try **0.75×** if you need more time between notes.
 4. Use **Transpose** to move the exercise up or down in semitones. To hear a lower piano reference while keeping the written notes unchanged, choose **Piano → Octave lower**. Select the gear again to hide the settings without interrupting playback.
 5. Turn on **Auto play** to continue through the remaining pieces hands-free.
@@ -50,13 +50,14 @@ The score updates as you type. Each note gets one beat in 4/4 time. Separate not
 Use lowercase note names from `a` to `g`. You can add a sharp (`f#4`), a flat (`eb4`), or an octave number from 2 to 7. The default octave is 4, so `c` and `c4` sound the same.
 
 - Use **Copy piece** with a step of **+1** semitone and **3** copies to repeat the pattern in three successively higher keys.
-- Use **＋ Add** under **Pieces** to write a different phrase. Use **Manage lyrics variants** to practice the same melody with different sounds.
+- Use **＋ Add** under **Pieces** to write a different phrase. Use **Variations** to configure techniques, instructions, syllables and the default choice.
 - Choose **Save** to give the exercise a name and add practice instructions in the description. Saving a preset creates your own copy.
 
 ## Save and share homework
 
 | Goal | How it works |
 | --- | --- |
+| Assign a list | Sign in, choose **Exercises → New list**, select and order exercises, then choose **Save list → Copy list link**. Students who open it see it in **Shared lists** on this browser. |
 | Share a built-in exercise | Choose a preset, adjust the playback settings, and choose **Share → Copy practice link**. The link opens the preset with those settings and the selected lyrics variant. |
 | Share a custom or edited exercise | For a local exercise, sign in and choose **Save to cloud** in Practice. Confirm the save, then choose **Share → Copy practice link**. Anyone with the link can practice the latest saved version without signing in. Deleting the cloud exercise invalidates the link. |
 | Keep an exercise local | Save while signed out. Sharing is disabled for this browser-only copy. Clearing site data deletes it. |
@@ -87,7 +88,7 @@ JSON import and export are hidden by default. To enable **Exercises → Import**
 
 ### Optional cloud storage
 
-1. Create a Supabase project with email and password authentication enabled. Run [supabase/schema.sql](supabase/schema.sql) in the SQL Editor to create the exercises table and per-user access policies. For existing installations missing `share_id`, apply the [exercise sharing migration](supabase/migrations/20261222172725_exercise_sharing.sql) before deploying cloud sharing.
+1. Create a Supabase project with email and password authentication enabled. Run [supabase/schema.sql](supabase/schema.sql) in the SQL Editor to create the exercises table and per-user access policies. For existing installations missing `share_id`, apply the [exercise sharing migration](supabase/migrations/20261222172725_exercise_sharing.sql) before deploying cloud sharing. For existing databases apply the [exercise lists migration](supabase/migrations/20261222175830_exercise_lists.sql) before using teacher lists.
 2. For local development, set the authentication Site URL to `http://localhost:5173` and add it to the allowed redirect URLs.
 3. Copy [.env.example](.env.example) to `.env.local` and fill in the project's URL and public client key.
 

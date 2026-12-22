@@ -1,0 +1,32 @@
+{
+  "name": "Three-note scale · 1-2-3-2-1",
+  "description": "Keep the steps even on the way up and back down.",
+  "defaultVariationId": "lip-roll",
+  "variations": [
+    {
+      "id": "lip-roll",
+      "name": "Lip roll",
+      "mode": "silent",
+      "description": "Find the starting pitch. Keep the trill steady as you move between chest and head voice."
+    },
+    {
+      "id": "hum",
+      "name": "Humming (mormorando)",
+      "mode": "silent",
+      "description": "Hum gently with your lips together."
+    },
+    {
+      "id": "rolled-r",
+      "name": "Rolled R",
+      "mode": "silent",
+      "description": "Sustain one continuous rrrr."
+    },
+    { "id": "iiii", "name": "Iiii", "mode": "custom", "text": "i i i i i" },
+    { "id": "mi-me-ma", "name": "Mi–me–ma–mo–mu", "mode": "custom", "text": "mi me ma mo mu" }
+  ],
+  "pieces": [
+    { "noteInput": "c d e d | c", "lyricsInput": "" },
+    { "noteInput": "c# d# f d# | c#", "lyricsInput": "" },
+    { "noteInput": "d e f# e | d", "lyricsInput": "" }
+  ]
+}

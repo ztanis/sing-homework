@@ -1,6 +1,6 @@
 # Exercise list
 
-[Practice](practice.md) · [Edit](edit.md)
+[Practice](practice.md) · [Edit](edit.md) · [Exercise structure](change-request-exercise-structure.md)
 
 **Exercises** opens the library from either mode. The library lists complete exercises. The **Pieces** panel inside the workspace navigates the parts of one exercise.
 
@@ -14,20 +14,28 @@
 
 See [Practice sharing](practice.md#sharing) and the [sharing change request](change-request-exercise-sharing.md).
 
+## Teacher lists
+
+Sign in and choose **New list** on the **Lists** tab. Name the list, select presets and cloud exercises, arrange them with the arrow buttons and choose **Save list**. **Copy list link** shares the latest saved order and content. Deleting a list leaves its exercises intact.
+
+Open a list link without signing in to see the ordered exercises and their defaults. **Start practice** skips unavailable rows. The browser remembers successfully opened links under **Shared lists**. Search matches list names and member titles. Removing a shortcut leaves the teacher’s list intact.
+
 ## Opening and searching
 
-Opening the dialog stops playback and clears the previous search. **Hide Exercises**, the close button or Escape returns to the current workspace without changing the selected exercise, piece or mode. Playback stays stopped.
+Opening the dialog stops playback and clears the previous search. The close button or Escape returns to the current workspace without changing the selected exercise, piece or mode. Playback stays stopped.
 
 | Group | Contents and order |
 | --- | --- |
-| My exercises | Signed-out users see exercises saved in this browser. On sign-in, cloud entries load in most recently updated order, followed by local entries. A successful save moves the saved entry to the front. |
+| My exercises | Signed-out users see exercises saved in this browser. Recently opened or saved exercises appear first. Remaining cloud entries precede local entries. |
 | Presets | Built-in exercises sorted by their stored names. Presets can be opened and copied but cannot be deleted. |
 
-Rows show the title, piece count, overall written pitch range and source. The range combines playable notes from all pieces before Practice transposition. An exercise with no playable pitches displays a dash.
+Rows show only the title. A checkmark highlights the current exercise. The browser remembers the selected tab. Without a preference, the library opens My exercises, or Presets for guests without saved exercises. On phones the picker fills the screen. Only the results scroll.
 
-Search filters both groups as the user types. It trims surrounding whitespace and matches substrings without regard to case. Both the localized display name and stored name are searchable. For example, searching for `Five-note` in English or `1-2-3-4-5-4-3-2-1` finds the same preset. Descriptions and lyrics are outside the search.
+Use **⋯** on a personal exercise to edit, duplicate or delete it. Duplicate opens an unsaved copy in Edit.
 
-Empty groups are hidden. When neither group matches, the dialog displays a message and **Clear search**. A loading indicator appears while the account library loads. A failed fetch displays an error while local entries and presets remain available.
+Search filters across all three tabs as the user types. It trims surrounding whitespace and matches substrings without regard to case. Both the localized display name and stored name are searchable. For example, searching for `Five-note` in English or `1-2-3-4-5-4-3-2-1` finds the same preset. Descriptions and lyrics are outside the search.
+
+Empty groups are hidden. When no group matches, the dialog displays a message and **Clear search**. A loading indicator appears while the account library loads. A failed fetch displays an error while local entries and presets remain available.
 
 ## Opening, creating and importing
 
@@ -37,7 +45,7 @@ Empty groups are hidden. When neither group matches, the dialog displays a messa
 | New Exercise | Open Edit with a new name, one blank piece and focus in Notes. |
 | Import | Choose a JSON file. A valid file opens as a new local draft in Practice on Piece 1. Saving adds it to My exercises. |
 
-On successful replacement, the library closes, the previous deletion undo is cleared and Original lyrics is selected. Speed, transpose, piano octave and Auto play carry over. A [practice link](practice.md#sharing) instead supplies its own settings.
+On successful replacement, the library closes, the previous deletion undo is cleared and the configured default variation is selected. Speed, transpose, piano octave and Auto play carry over. A [practice link](practice.md#sharing) instead supplies its own settings.
 
 ## Replacing a draft
 
@@ -53,7 +61,7 @@ This prompt covers in-app replacement. Opening a preset URL on a fresh page load
 
 Show Import and the file picker only on the local development server when `export_import_enabled=true`. The flag defaults to false. Production builds always omit these controls. The import checks below assume the flag is enabled.
 
-A minimal file with optional instructions, lyrics and a variant looks like this.
+New files store named `variations` and a matching `defaultVariationId`. See the [three-note example](../src/exercises/presets/1-2-3-2-1.json). Older files with a string array still load with Original lyrics as default.
 
 ```json
 {
@@ -73,7 +81,7 @@ A minimal file with optional instructions, lyrics and a variant looks like this.
 
 ## Deleting a saved exercise
 
-The delete button on a personal row opens a confirmation naming the exercise. Closing the confirmation returns to the list. Confirming removes a local entry from this browser or requests deletion from the signed-in account. While the request is busy, the confirmation controls are disabled. Failure leaves the dialog open with an error.
+Choosing Delete from a personal row’s menu opens a confirmation naming the exercise. Closing the confirmation returns to the list. Confirming removes a local entry from this browser or requests deletion from the signed-in account. While the request is busy, the confirmation controls are disabled. Failure leaves the dialog open with an error.
 
 After success the list reopens. Deleting the current unchanged exercise loads the first preset behind the dialog. If that exercise has unsaved changes, the working draft remains open. Deleting a different exercise leaves the workspace unchanged. Library deletion has no undo. The undo in Edit applies only to pieces.
 
@@ -82,7 +90,7 @@ After success the list reopens. Deleting the current unchanged exercise loads th
 1. Open Exercises from Edit, search for a nonexistent name, clear the search and close. Verify the same piece and mode remain selected.
 2. Search by the numeric pattern and by Five-note scale. Both searches find the preset, and its row has no delete button.
 3. Edit a note, choose New Exercise and cancel the replacement prompt. Verify the note remains. Repeat and discard to reach a blank editor.
-4. Import the example above and verify the C4–E4 range. Save it, reopen it from My exercises and confirm that the lyrics and variant survived.
+4. Import the example above and verify the C4–E4 range in the workspace. Save it, reopen it from My exercises and confirm that the lyrics and variant survived.
 5. Import a file with an empty pieces array. Verify the error appears and the previous exercise remains intact.
 6. Cancel deletion of a personal exercise and verify it remains listed. Confirm deletion and verify that the entry disappears.
 

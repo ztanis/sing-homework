@@ -173,7 +173,7 @@ test('keyboard access and piano selection survive rotation and navigation', asyn
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Enter')
   await page.keyboard.press('Tab')
-  await expect(page.getByLabel('Sing with')).toBeFocused()
+  await expect(page.getByLabel('Speed')).toBeFocused()
   await piano.selectOption('1')
   const link = page.url()
   await gear.press('Space')

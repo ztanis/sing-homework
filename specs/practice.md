@@ -1,6 +1,6 @@
 # Practice
 
-[Edit](edit.md) · [Exercise list](exercise-list.md) · [Desktop screenshot](design/implemented/practice.png) · [Phone screenshot](design/implemented/mobile.png) · [Expanded settings](design/implemented/mobile-settings.png)
+[Edit](edit.md) · [Exercise list](exercise-list.md) · [Desktop screenshot](design/implemented/practice.png) · [Phone screenshot](design/implemented/mobile.png) · [Expanded settings](design/implemented/mobile-settings.png) · [Exercise structure](change-request-exercise-structure.md)
 
 Practice lets a singer read one piece, hear its melody and work through an exercise in order. An **exercise** contains one or more **pieces**. Each piece has its own notes and optional lyrics.
 
@@ -23,6 +23,12 @@ Choosing an exercise from **Exercises** opens Piece 1 in Practice. Switching bet
 
 At 1×, each pitch sounds for 0.5 seconds followed by a 0.1-second gap. Speed scales both intervals. Bar lines take no time. By default, Auto play adds 0.5 seconds between pieces and ends after the last piece or before the first unplayable piece. It never loops.
 
+### Singing variations
+
+Choose **Sing with** above the score to switch techniques. Guidance and syllables update together. Playback stops and the current piece stays selected. Opening an exercise selects its configured default unless a practice link specifies another variation.
+
+From a teacher list, use **Back to** to return to the list. **Next exercise** appears on the final piece when another available exercise follows. Auto play stays within the exercise.
+
 ### Playback settings
 
 The gear to the right of **Next** opens and closes an inline panel below the playback buttons. It starts closed when an exercise opens, including from a shared link. Use a click, tap, Enter or Space. Hidden controls are skipped during keyboard navigation.
@@ -31,7 +37,6 @@ Opening or closing the panel keeps playback and the current values intact. The p
 
 | Control | Default | Effect |
 | --- | --- | --- |
-| Sing with | Original lyrics | Appears when variants exist. The selected variant replaces the displayed lyrics across all pieces. |
 | Speed | 1× | 0.25× through 2× in 0.25× steps. |
 | Transpose | 0 | Move the score, displayed ranges and playback by up to 12 semitones either way. Press the number to reset. |
 | Piano | As written | Octave lower plays the piano one octave below the written score. |
@@ -40,7 +45,7 @@ Opening or closing the panel keeps playback and the current values intact. The p
 
 During **Your turn**, the score stays on the piece just played, the note highlight clears and the progress bar runs again without piano. The singing turn lasts exactly the number of pitches multiplied by 0.6 seconds divided by the speed multiplier. For example, nine pitches give 5.4 seconds at 1× and 7.2 seconds at 0.75×. The two one-second delays are fixed at every speed. They bring total silence to 7.4 and 9.2 seconds respectively. The usual half-second gap is omitted. The pause only occurs before another playable piece. Single-piece playback, Edit preview and the end of a sequence have no repeat pause. Stop cancels the silence and all queued playback.
 
-Changing any setting stops playback. Settings leave the written exercise unchanged. Opening another exercise from the list retains speed, transpose, piano, auto play and Pause to repeat, and resets the lyrics choice.
+Changing any setting stops playback. Settings leave the written exercise unchanged. Opening another exercise from the list retains speed, transpose, piano, auto play and Pause to repeat, and selects the saved default variation.
 
 While samples load, the play button is disabled. A loading failure leaves the score visible and offers **Retry** for a playable piece. Retry reloads samples, then the singer presses Play. An empty or invalid piece displays a notation message and disables playback.
 
@@ -83,13 +88,13 @@ For **In memory** exercises and local drafts, keep **Share** disabled while sign
 
 For shareable exercises, the dialog also exposes the URL for manual copying if clipboard access fails. Only the local development server with `export_import_enabled=true` also offers a JSON download for [Import](exercise-list.md#import). Hide the download and file instructions by default and in all production builds.
 
-The preset URL fragment contains the preset slug and only nondefault settings. For example, `#exercise=1-2-3-4-5-4-3-2-1&variant=1&speed=0.75&transpose=1&autoPlay=1&pauseToRepeat=1&octaveLower=1` opens the five-note scale with Lip roll, slower playback, a one-semitone shift, auto play, repeat pauses and lower piano. Variant indices start at zero. The selected piece and playback position are omitted.
+The preset URL fragment contains the preset slug and only nondefault settings. For example, `#exercise=1-2-3-4-5-4-3-2-1&variant=1&speed=0.75&transpose=1&autoPlay=1&pauseToRepeat=1&octaveLower=1` opens the five-note scale with Lip roll, slower playback, a one-semitone shift, auto play, repeat pauses and lower piano. Legacy variant indices start at zero. New links use a stable variation ID such as `variation=legacy-1`. The selected piece and playback position are omitted.
 
 See the [sharing change request](change-request-exercise-sharing.md) for cloud access and local sharing checks.
 
 ## Acceptance checks
 
-1. Open Five-note scale, expand Playback settings, choose Lip roll and 0.75×, then transpose up once. Piece 1 changes from C4–G4 to C♯4–G♯4. Choosing Octave lower leaves that written range intact.
+1. Open Five-note scale, choose Lip roll, expand Playback settings and choose 0.75×, then transpose up once. Piece 1 changes from C4–G4 to C♯4–G♯4. Choosing Octave lower leaves that written range intact.
 2. Enable Auto play and play Piece 1. When Piece 2 starts, switch to Edit. Playback stops and Piece 2 remains selected with its original notes.
 3. Open a copied preset link in a fresh browser. Verify Piece 1 and the shared settings. Change a note in Edit, return to Practice and verify that sharing the edited version requires saving it to the cloud.
 

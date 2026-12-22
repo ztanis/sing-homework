@@ -1,5 +1,12 @@
+import { Guidance } from './Variations'
 import { useState, type ReactNode } from 'react'
-import { ArrowUpTrayIcon, Bars3Icon, ChevronDownIcon, CloudArrowUpIcon, PencilSquareIcon } from '@heroicons/react/24/outline'
+import {
+  ArrowUpTrayIcon,
+  Bars3Icon,
+  ChevronDownIcon,
+  CloudArrowUpIcon,
+  PencilSquareIcon,
+} from '@heroicons/react/24/outline'
 import { AuthPanel } from './AuthPanel'
 import { useI18n } from '../i18n'
 
@@ -92,7 +99,11 @@ export function WorkspaceHeader({
         </div>
       </nav>
       {editing || saveToCloud ? (
-        <button className="btn primary action" onClick={save} aria-label={saveToCloud ? saveLabel : undefined}>
+        <button
+          className="btn primary action"
+          onClick={save}
+          aria-label={saveToCloud ? saveLabel : undefined}
+        >
           <span>{saveLabel}</span>
           <b>{saveToCloud ? <CloudArrowUpIcon /> : t('modal.save.save')}</b>
         </button>
@@ -142,7 +153,7 @@ export function Banner({
             </button>
           )}
         </h1>
-        {description && <p className="whitespace-pre-line">{description}</p>}
+        {description && <Guidance key={description} text={description} />}
       </div>
     </section>
   )

@@ -1,6 +1,6 @@
 # Edit
 
-[Practice](practice.md) · [Exercise list](exercise-list.md) · [Editor screenshot](design/implemented/edit.png)
+[Practice](practice.md) · [Exercise list](exercise-list.md) · [Editor screenshot](design/implemented/edit.png) · [Exercise structure](change-request-exercise-structure.md)
 
 Edit lets a teacher or singer change an exercise while viewing the score for the selected piece. It works in English and Ukrainian, with or without an account.
 
@@ -39,11 +39,11 @@ An invalid note reports the token and its one-based position. Empty input or bar
 
 Copy preserves lyrics and bar lines. Each copy advances by another step from the original. For example, copying `c d e` twice at +1 produces `c#4 d#4 f4` and `d4 e4 f#4`. If any copy exceeds the supported octave range, the dialog reports an error and inserts none.
 
-## Exercise details and variants
+## Exercise details and variations
 
 The pencil beside the title opens the name and instructions. **Apply** updates the draft. The name must contain non-whitespace text. Instructions are optional.
 
-**Manage lyrics variants** lists exercise-wide alternatives. Add trims the input, rejects blank text and appends the new variant without selecting it. Removing the active variant restores Original lyrics. Removing an earlier variant keeps the same remaining selection. Removing the last variant hides Sing with in Practice.
+**Variations** manages exercise-wide singing techniques. Choose a default with the radio button. Add or edit a named variation, write optional guidance and preview original lyrics, custom syllables or no syllables. Select another default before removing the current default. Removing the active choice restores the default. Save the exercise to keep these edits.
 
 ## Saving
 

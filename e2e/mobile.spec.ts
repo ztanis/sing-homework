@@ -47,7 +47,7 @@ for (const locale of ['en', 'uk']) {
       await gear.click()
       await expect(gear).toHaveAttribute('aria-expanded', 'true')
       await expect(page.getByLabel(locale === 'en' ? 'Piano' : 'Фортепіано')).toBeVisible()
-      await expect(page.locator('#playback-settings select:visible')).toHaveCount(3)
+      await expect(page.locator('.card select:visible')).toHaveCount(3)
       await checkControls(page)
       await button(locale === 'en' ? 'Menu' : 'Меню').click()
       await expect(page.locator('header select')).toHaveCount(1)

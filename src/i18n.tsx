@@ -1,3 +1,4 @@
+import { readStorage } from './lib/storage';
 import React, { createContext, useContext, useMemo, useState } from 'react';
 
 export type Locale = 'en' | 'uk';
@@ -80,7 +81,7 @@ const translations: Record<Locale, Record<string, string>> = {
     youSang: "You sang",
     pitchMatch: "You sang {note} ✓",
     pitchDifference: "You sang {sung} · Written {written}",
-    manage: "Manage lyrics variants",
+    manage: "Variations",
     total: "Pieces · {pieces}　Notes · {notes}",
     search: "Search exercises",
     noMatch: "No matching exercises.",
@@ -98,7 +99,6 @@ const translations: Record<Locale, Record<string, string>> = {
     'piece.edit': 'Edit',
     'app.title': 'Sing Homework',
     'app.exercises': 'Exercises',
-    'app.hideExercises': 'Hide Exercises',
     'app.newExercise': 'New Exercise',
     'app.import': 'Import',
     'app.language': 'Language',
@@ -282,7 +282,7 @@ const translations: Record<Locale, Record<string, string>> = {
     youSang: "Ви заспівали",
     pitchMatch: "Ви заспівали {note} ✓",
     pitchDifference: "Ви заспівали {sung} · У нотах {written}",
-    manage: "Варіанти тексту",
+    manage: "Варіації",
     total: "Фрагменти · {pieces}　Ноти · {notes}",
     search: "Пошук вправ",
     noMatch: "Вправ не знайдено.",
@@ -300,7 +300,6 @@ const translations: Record<Locale, Record<string, string>> = {
     'piece.edit': 'Редагувати',
     'app.title': 'Домашні завдання зі співу',
     'app.exercises': 'Вправи',
-    'app.hideExercises': 'Сховати вправи',
     'app.newExercise': 'Нова вправа',
     'app.import': 'Імпорт',
     'app.language': 'Мова',
@@ -435,7 +434,7 @@ function detectDefaultLocale(): Locale {
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(() => {
-    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
+    const saved = readStorage(STORAGE_KEY);
     return saved ? normalizeLocale(saved) : detectDefaultLocale();
   });
 

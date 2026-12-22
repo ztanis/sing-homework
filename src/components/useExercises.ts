@@ -1,12 +1,14 @@
+import { readStorage } from '../lib/storage'
 import { useState, useEffect } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { deleteUserExercise, fetchUserExercises, upsertUserExercise } from '../lib/exercisesApi'
 import { formatSupabaseError } from '../lib/errors'
+import { validate } from '../lib/variations'
 import { normalize } from '../lib/music'
 import type { Exercise } from '../types/exercise'
 
 function localExercises(): Exercise[] {
-  return JSON.parse(localStorage.getItem('exercises') || '[]')
+  return JSON.parse(readStorage('exercises') || '[]')
     .filter((e: Exercise) => e.source !== 'cloud')
     .map((e: Exercise) => normalize(e, ''))
 }
@@ -42,6 +44,7 @@ export function useExercises() {
     setBusy(true)
     setError('')
     try {
+      if (!remove) validate(ex)
       let saved = ex
       if (remove) {
         if (ex.source === 'cloud') {
@@ -49,7 +52,7 @@ export function useExercises() {
           await deleteUserExercise(ex.id)
         }
       } else if (user) {
-        saved = await upsertUserExercise(user.id, ex)
+        saved = normalize(await upsertUserExercise(user.id, ex), '')
       }
       const updated = items.filter((item) => item.id !== saved.id)
       if (!remove) updated.unshift(saved)

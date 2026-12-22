@@ -767,3 +767,84 @@ article.card {
   font-size: 12px;
   font-weight: 600;
 }
+
+.variation-choice label {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin: .75rem 0;
+}
+.variation-choice select { flex: 1; min-width: 0; }
+@media (max-width: 540px) {
+  .variation-choice label { display: grid; gap: .25rem; }
+  .variation-choice select { width: 100%; }
+}
+.list-editor { display: grid; gap: .85rem; min-width: 0; overflow-wrap: anywhere; }
+.list-editor label { cursor: pointer; }
+.sheet .row { overflow-wrap: anywhere; }
+.sheet input[type=radio], .sheet input[type=checkbox] {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0;
+  min-height: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: #674ab9;
+}
+
+.sheet.library-sheet {
+  display: flex;
+  flex-direction: column;
+  height: min(740px, 95dvh);
+  overflow: hidden;
+  padding-bottom: 8px;
+}
+.library-sheet > .row:first-child h2 { flex: 1; }
+.library-sheet > :not(.library-results) { flex-shrink: 0; }
+.library-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+.library-tabs button {
+  flex: 1 0 auto;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+}
+.library-tabs button[aria-pressed=true] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.library-sheet > .library-results {
+  margin-top: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  padding: 6px 0;
+}
+.library-results section + section,
+.library-results p { margin-top: 14px; }
+.library-results .entry {
+  border: none;
+  border-radius: 10px;
+  padding: 2px 6px;
+}
+.library-results .entry:has([aria-current=true]) {
+  background: #f0edff;
+  color: var(--accent);
+}
+.library-results [aria-current=true]::before { content: '✓ '; }
+.library-results .icon { color: var(--muted); }
+.library-results button:focus-visible { outline-offset: -3px; }
+@media (max-width: 540px), (max-height: 500px) {
+  .sheet.library-sheet {
+    position: fixed;
+    inset: 0;
+    max-width: none;
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .library-sheet > * + * { margin-top: 6px; }
+}

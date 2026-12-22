@@ -1,3 +1,8 @@
+import { readStorage } from '../lib/storage'
+import { Lists } from './Lists'
+import type { PracticeList } from '../lib/lists'
+import { Variations, Guidance, useCopy } from './Variations'
+import { choices, selected, syllables, label } from '../lib/variations'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BackwardIcon, ForwardIcon, PlayIcon, StopIcon } from '@heroicons/react/24/solid'
 import { Cog6ToothIcon, MinusIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
@@ -12,16 +17,26 @@ import { WorkspaceHeader, Banner, Wave } from './WorkspaceHeader'
 import { beatDuration, usePlayer } from './usePlayer'
 import { useExercises } from './useExercises'
 
-type Panel = 'library' | 'save' | 'details' | 'copy' | 'share' | 'delete' | 'help' | 'variants' | 'replace'
+type Panel =
+  | 'list'
+  | 'library'
+  | 'save'
+  | 'details'
+  | 'copy'
+  | 'share'
+  | 'delete'
+  | 'help'
+  | 'variants'
+  | 'replace'
 const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 const slug = (e: Exercise) => e.id.replace(/^preset:/, '')
 const linked = (hash: URLSearchParams) => presets.find((e) => slug(e) === hash.get('exercise'))
 function settings(hash: URLSearchParams, exercise: Exercise) {
-  const variant = Number(hash.get('variant') ?? -1)
+  const variant = hash.get('variation') ?? (hash.has('variant') ? 'legacy-' + hash.get('variant') : undefined)
   const shift = Number(hash.get('transpose'))
   const speed = Number(hash.get('speed'))
   return {
-    variant: exercise.variants?.[variant] !== undefined ? variant : -1,
+    variant: selected(exercise, variant).id,
     shift: Number.isInteger(shift) && Math.abs(shift) <= 12 ? shift : 0,
     speed: speeds.includes(speed) ? speed : 1,
     auto: hash.get('autoPlay') === '1',
@@ -41,10 +56,12 @@ export default function MusicNotation() {
   const player = usePlayer()
   const pitchHistory = usePitchHistory()
   const [initial] = useState(() => new URLSearchParams(location.hash.slice(1)))
-  const [linkState, setLinkState] = useState(initial.has('shared') ? 'loading' : 'ready')
+  const [linkState, setLinkState] = useState(
+    !initial.has('list') && initial.has('shared') ? 'loading' : 'ready'
+  )
   const [shared, setShared] = useState<Exercise>()
   const [exercise, setExercise] = useState<Exercise>(() => {
-    const stored = localStorage.getItem('currentExercise')
+    const stored = readStorage('currentExercise')
     return linked(initial) ?? (stored ? normalize(JSON.parse(stored), t('app.newExercise')) : presets[0])
   })
   const [prefs, setPrefs] = useState(() => settings(initial, exercise))
@@ -52,13 +69,58 @@ export default function MusicNotation() {
   const [editing, setEditing] = useState(() => !exercise.pieces[0].noteInput.trim())
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [index, setIndex] = useState(0)
-  const [panel, setPanel] = useState<Panel | null>(null)
+  const [panel, setPanel] = useState<Panel | null>(initial.has('list') ? 'list' : null)
+  const [context, setContext] = useState<{ list: PracticeList; index: number; scrollTop?: number }>()
+  const [listMatches, setListMatches] = useState(false)
+  const [listToken, setListToken] = useState(initial.get('list') ?? '')
+  const nextExercise = context?.list.rows.findIndex((e, i) => i > context.index && !!e) ?? -1
+  function selectList(list: PracticeList, i: number, scrollTop?: number) {
+    const row = list.rows[i]
+    if (row) replace(row, false, undefined, { list, index: i, scrollTop })
+  }
+  function returnToList() {
+    if (context) {
+      setListToken(context.list.token)
+      open('list')
+    }
+  }
+
+  const [libraryTab, setLibraryTab] = useState(() => {
+    const saved = readStorage('libraryTab')
+    return saved === 'lists' || saved === 'mine' || saved === 'presets' ? saved : undefined
+  })
+  const [actions, setActions] = useState<Exercise>()
+  const [listHeader, setListHeader] = useState<HTMLDivElement | null>(null)
+  const [recent, setRecent] = useState<string[]>(() => {
+    try {
+      const ids = JSON.parse(readStorage('recentExercises') ?? '[]')
+      return Array.isArray(ids) ? ids : []
+    } catch {
+      return []
+    }
+  })
+  function rememberExercise(id: string) {
+    const ids = [id, ...recent.filter((item) => item !== id)].slice(0, 50)
+    setRecent(ids)
+    try {
+      localStorage.setItem('recentExercises', JSON.stringify(ids))
+    } catch {
+      // Keep session ordering if browser storage is disabled.
+    }
+  }
+  const personal = useMemo(() => {
+    const order = new Map(recent.map((id, i) => [id, i]))
+    return [...library.items].sort(
+      (a, b) => (order.get(a.id) ?? recent.length) - (order.get(b.id) ?? recent.length)
+    )
+  }, [library.items, recent])
+  const results = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [step, setStep] = useState(0)
   const [copies, setCopies] = useState(1)
-  const [newVariant, setNewVariant] = useState('')
+  const c = useCopy()
   const [remove, setRemove] = useState<Exercise>()
   const [undo, setUndo] = useState<{ pieces: Piece[]; index: number }>()
   const [message, setMessage] = useState('')
@@ -66,7 +128,9 @@ export default function MusicNotation() {
   const pending = useRef<() => void>()
   const notesField = useRef<HTMLInputElement>(null)
   const file = useRef<HTMLInputElement>(null)
-  const { pieces, variants } = exercise
+  const { pieces } = exercise
+  const variants = useMemo(() => choices(exercise), [exercise])
+  const activeVariation = selected(exercise, variant)
   const preset = presets.find((e) => e.id === exercise.id)
   const fromLink = shared && shared.id === exercise.id ? shared : undefined
   const owned = library.items.find((e) => e.id === exercise.id)
@@ -79,7 +143,11 @@ export default function MusicNotation() {
           !!(
             pieces[0].noteInput ||
             pieces[0].lyricsInput ||
-            variants ||
+            variants.length > 1 ||
+            variants[0].id !== 'original' ||
+            variants[0].description ||
+            variants[0].mode !== 'original' ||
+            variants[0].name !== 'Original lyrics' ||
             exercise.description ||
             exercise.name !== t('app.newExercise')
           ),
@@ -90,10 +158,17 @@ export default function MusicNotation() {
   const displayName = (e: Exercise) =>
     e.id === 'preset:1-2-3-4-5-4-3-2-1' && e.name === e.id.slice(7) ? t('scale') : e.name
   const saveToCloud = !!library.user && exercise.source === 'memory'
-  const saveLabel = saveToCloud ? t('saveToCloud') : preset || fromLink ? t('saveCopy') : original ? t('saveChanges') : t('modal.save.save')
+  const saveLabel = saveToCloud
+    ? t('saveToCloud')
+    : preset || fromLink
+    ? t('saveCopy')
+    : original
+    ? t('saveChanges')
+    : t('modal.save.save')
   const scores = useMemo(
-    () => pieces.map((p) => readPiece(p, editing ? 0 : shift, editing ? undefined : variants?.[variant])),
-    [pieces, editing, shift, variants, variant]
+    () =>
+      pieces.map((p) => readPiece(p, editing ? 0 : shift, editing ? undefined : syllables(activeVariation))),
+    [pieces, editing, shift, activeVariation]
   )
   const piece = pieces[index]
   const score = scores[index]
@@ -115,15 +190,17 @@ export default function MusicNotation() {
     setPrefs({ ...prefs, ...patch })
   }
   // Keep the requested destination until the user saves, discards or cancels.
-  function replace(next: Exercise, edit = false, hash?: URLSearchParams) {
+  function replace(next: Exercise, edit = false, hash?: URLSearchParams, destination?: typeof context) {
     const apply = () => {
       player.stop()
+      if (library.items.some((item) => item.id === next.id)) rememberExercise(next.id)
+      setContext(destination)
+      if (next.id.startsWith('list:')) setShared(next)
       setExercise(next)
-      setPrefs(hash ? settings(hash, next) : { ...prefs, variant: -1 })
+      setPrefs(hash ? settings(hash, next) : { ...prefs, variant: selected(next).id })
       setIndex(0)
       setEditing(edit)
       setSettingsOpen(false)
-      setNewVariant('')
       setUndo(undefined)
       close()
       requestAnimationFrame(() => {
@@ -139,25 +216,33 @@ export default function MusicNotation() {
 
   useEffect(() => {
     const id = initial.get('shared')
-    if (id === null) return
+    if (id === null || initial.has('list')) return
     let active = true
-    fetchSharedExercise(id).then((row) => {
-      if (!active) return
-      const next = normalize(row, '')
-      setShared(next)
-      setExercise(next)
-      setPrefs(settings(initial, next))
-      setEditing(false)
-      setLinkState('ready')
-    }).catch(() => {
-      if (active) setLinkState('error')
-    })
-    return () => { active = false }
+    fetchSharedExercise(id)
+      .then((row) => {
+        if (!active) return
+        const next = normalize(row, '')
+        setShared(next)
+        setExercise(next)
+        setPrefs(settings(initial, next))
+        setEditing(false)
+        setLinkState('ready')
+      })
+      .catch(() => {
+        if (active) setLinkState('error')
+      })
+    return () => {
+      active = false
+    }
   }, [initial])
 
   useEffect(() => {
     if (linkState === 'ready' && !fromLink) {
-      localStorage.setItem('currentExercise', JSON.stringify(exercise))
+      try {
+        localStorage.setItem('currentExercise', JSON.stringify(exercise))
+      } catch {
+        /* Practice remains available without storage. */
+      }
     }
   }, [exercise, linkState, fromLink])
 
@@ -166,7 +251,7 @@ export default function MusicNotation() {
     const params = new URLSearchParams()
     if (cloudId) params.set('shared', cloudId)
     else params.set('exercise', slug(exercise))
-    if (variant >= 0) params.set('variant', String(variant))
+    if (variant !== exercise.defaultVariationId) params.set('variation', variant)
     if (speed !== 1) params.set('speed', String(speed))
     if (shift) params.set('transpose', String(shift))
     if (auto) params.set('autoPlay', '1')
@@ -175,7 +260,14 @@ export default function MusicNotation() {
     practiceUrl.hash = params.toString()
   } else practiceUrl.hash = ''
   // Keep the teacher's private workspace separate from the student URL.
-  const hash = preset || fromLink ? practiceUrl.hash : ''
+  const hash =
+    panel === 'list'
+      ? '#list=' + encodeURIComponent(listToken)
+      : context
+      ? '#list=' + context.list.token
+      : preset || fromLink
+      ? practiceUrl.hash
+      : ''
   useEffect(() => {
     if (linkState === 'ready' && location.hash !== hash) {
       history.replaceState(null, '', location.pathname + location.search + hash)
@@ -184,6 +276,11 @@ export default function MusicNotation() {
   useEffect(() => {
     function navigate() {
       const hash = new URLSearchParams(location.hash.slice(1))
+      if (hash.has('list')) {
+        setListToken(hash.get('list')!)
+        open('list')
+        return
+      }
       if (hash.has('shared') || linkState !== 'ready') {
         location.reload()
         return
@@ -258,6 +355,7 @@ export default function MusicNotation() {
     })
     if (!result) return
     if (pending.current) return pending.current()
+    rememberExercise(result.id)
     setExercise(result)
     setEditing(false)
     setUndo(undefined)
@@ -331,22 +429,44 @@ export default function MusicNotation() {
         : t('piece.play')}
     </button>
   )
-  const match = (e: Exercise) =>
-    [displayName(e), e.name].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  const tab = libraryTab ?? (library.items.length || library.user ? 'mine' : 'presets')
+  const search = query.trim().toLowerCase()
+  function chooseTab(next: 'mine' | 'lists' | 'presets') {
+    setLibraryTab(next)
+    setQuery('')
+    try {
+      localStorage.setItem('libraryTab', next)
+    } catch {
+      // The selection still lasts for this session.
+    }
+  }
+  useEffect(() => {
+    if (results.current) results.current.scrollTop = 0
+  }, [tab, search])
   const groups =
     panel === 'library'
       ? [
-          { name: t('mine'), items: library.items.filter(match) },
-          { name: t('presets'), items: presets.filter(match) },
+          { key: 'mine', name: t('mine'), items: personal },
+          { key: 'presets', name: t('presets'), items: presets },
         ]
+          .filter((g) => search || tab === g.key)
+          .map((g) => ({
+            ...g,
+            items: search
+              ? g.items.filter((e) => (displayName(e) + ' ' + e.name).toLowerCase().includes(search))
+              : g.items,
+          }))
       : []
   if (linkState === 'loading') return <main role="status">{t('openingLink')}</main>
-  if (linkState === 'error') return (
-    <main>
-      <p role="alert">{t('unavailable')}</p>
-      <a className="btn" href={location.pathname}>Sing Homework</a>
-    </main>
-  )
+  if (linkState === 'error')
+    return (
+      <main>
+        <p role="alert">{t('unavailable')}</p>
+        <a className="btn" href={location.pathname}>
+          Sing Homework
+        </a>
+      </main>
+    )
   return (
     <div lang={locale}>
       <WorkspaceHeader
@@ -367,6 +487,21 @@ export default function MusicNotation() {
         piano={piano}
       />
       <main>
+        {context && (
+          <nav className="row wrap mb-3">
+            <button className="link" onClick={returnToList}>
+              {c('Back to ', 'Назад до ') + context.list.name}
+            </button>
+            <span>
+              {context.index + 1} / {context.list.rows.length}
+            </span>
+            {!editing && index === pieces.length - 1 && nextExercise >= 0 && (
+              <button className="btn" onClick={() => selectList(context.list, nextExercise)}>
+                {c('Next exercise', 'Наступна вправа')}
+              </button>
+            )}
+          </nav>
+        )}
         <Banner
           title={displayName(exercise)}
           description={exercise.description}
@@ -394,6 +529,35 @@ export default function MusicNotation() {
               </div>
               <p>{editing ? t('live') : `${index + 1} ${t('of')} ${pieces.length}`}</p>
             </div>
+            {!editing && (
+              <div className="variation-choice">
+                {variants.length > 1 ? (
+                  <label>
+                    {t('sing')}
+                    <select
+                      value={variants.indexOf(activeVariation) - 1}
+                      onChange={(e) => updatePrefs({ variant: variants[Number(e.target.value) + 1].id })}
+                    >
+                      {variants.map((v, i) => (
+                        <option key={v.id} value={i - 1}>
+                          {label(v, t)}
+                          {v.id === exercise.defaultVariationId
+                            ? ' · ' + c('Default', 'За замовчуванням')
+                            : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  (activeVariation.name !== 'Original lyrics' || activeVariation.description) && (
+                    <strong>{label(activeVariation, t)}</strong>
+                  )
+                )}
+                {activeVariation.description && (
+                  <Guidance key={activeVariation.id} text={activeVariation.description} />
+                )}
+              </div>
+            )}
             {playable ? (
               <Score
                 notes={score.notes}
@@ -516,22 +680,6 @@ export default function MusicNotation() {
                   </button>
                 </div>
                 <div id="playback-settings" className="settings" hidden={!settingsOpen}>
-                  {variants && (
-                    <label className="sing">
-                      {t('sing')}
-                      <select
-                        value={variant}
-                        onChange={(e) => updatePrefs({ variant: Number(e.target.value) })}
-                      >
-                        <option value={-1}>{t('original')}</option>
-                        {variants.map((v, i) => (
-                          <option key={i} value={i}>
-                            {v === 'lipsroll' ? t('lipRoll') : v || t('exercise.variants.noLyrics')}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
                   <label>
                     {t('speed')}
                     <select value={speed} onChange={(e) => updatePrefs({ speed: Number(e.target.value) })}>
@@ -648,15 +796,109 @@ export default function MusicNotation() {
           </aside>
         </div>
       </main>
+      {panel === 'list' && (
+        <Lists
+          key={listToken}
+          token={listToken}
+          scrollTop={context?.scrollTop}
+          position={context?.list.token === listToken ? context.index : undefined}
+          library={library}
+          display={displayName}
+          query=""
+          select={selectList}
+          close={close}
+          browse={() => {
+            chooseTab('lists')
+            open('library')
+          }}
+        />
+      )}
       {panel === 'library' && (
-        <Modal title={t('app.exercises')} close={close}>
-          <div className="pair wrap">
-            <button
-              className="btn primary"
-              onClick={() => replace(normalize({}, t('app.newExercise')), true)}
-            >
-              {t('app.newExercise')}
-            </button>
+        <Modal
+          title={t('app.exercises')}
+          close={close}
+          panelClass="library-sheet"
+          actions={
+            !search && tab === 'lists' && library.user ? (
+              <div ref={setListHeader} />
+            ) : (
+              <button
+                className="btn primary"
+                aria-label={t('app.newExercise')}
+                onClick={() => replace(normalize({}, t('app.newExercise')), true)}
+              >
+                <PlusIcon />
+                {c('New', 'Нова')}
+              </button>
+            )
+          }
+        >
+          <input
+            type="search"
+            aria-label={t('search')}
+            placeholder={t('search')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {search ? (
+            <div className="row">
+              <strong>{c('Search results', 'Результати пошуку')}</strong>
+              <button className="link" onClick={() => setQuery('')}>
+                {t('clear')}
+              </button>
+            </div>
+          ) : (
+            <div className="library-tabs">
+              {(['mine', 'lists', 'presets'] as const).map((key) => (
+                <button key={key} aria-pressed={tab === key} onClick={() => chooseTab(key)}>
+                  {key === 'lists' ? c('Lists', 'Списки') : t(key)}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="library-results" ref={results}>
+            {(tab === 'lists' || search) && (
+              <Lists
+                key={library.user?.id}
+                library={library}
+                display={displayName}
+                query={query}
+                select={selectList}
+                close={close}
+                browse={() => open('library')}
+                header={listHeader}
+                moreSearchResults={setListMatches}
+              />
+            )}
+            {library.busy && <p>{t('auth.working')}</p>}
+            {(library.error || message) && <p role="alert">{message || library.error}</p>}
+            {search && !listMatches && groups.every((g) => !g.items.length) && <p>{t('noMatch')}</p>}
+            {!search && tab === 'mine' && !library.busy && !library.items.length && (
+              <p>{c('Your saved exercises will appear here.', 'Тут з’являться ваші збережені вправи.')}</p>
+            )}
+            {groups
+              .filter((g) => g.items.length)
+              .map((g) => (
+                <section key={g.key}>
+                  {search && <h3>{g.name}</h3>}
+                  {g.items.map((e) => (
+                    <div key={e.id} className="row entry">
+                      <button aria-current={e.id === exercise.id || undefined} onClick={() => replace(e)}>
+                        {displayName(e)}
+                      </button>
+                      {e.source !== 'preset' && (
+                        <button
+                          className="icon"
+                          aria-label={c('Actions for ', 'Дії для ') + displayName(e)}
+                          onClick={() => setActions(e)}
+                        >
+                          •••
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </section>
+              ))}
             {__EXPORT_IMPORT_ENABLED__ && (
               <>
                 <button className="btn" onClick={() => file.current?.click()}>
@@ -676,58 +918,50 @@ export default function MusicNotation() {
               </>
             )}
           </div>
-          <input
-            type="search"
-            aria-label={t('search')}
-            placeholder={t('search')}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {library.busy && <p>{t('auth.working')}</p>}
-          {(library.error || message) && <p role="alert">{message || library.error}</p>}
-          {groups.every((g) => !g.items.length) && (
-            <p>
-              {t('noMatch')}{' '}
-              <button className="link" onClick={() => setQuery('')}>
-                {t('clear')}
-              </button>
-            </p>
+          {actions && (
+            <Modal title={displayName(actions)} close={() => setActions(undefined)}>
+              <div className="grid gap-2">
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setActions(undefined)
+                    replace(actions, true)
+                  }}
+                >
+                  {t('piece.edit')}
+                </button>
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setActions(undefined)
+                    replace(
+                      {
+                        ...actions,
+                        id: String(Date.now()),
+                        createdAt: Date.now(),
+                        shareId: undefined,
+                        source: 'memory',
+                        name: c('Copy of ', 'Копія ') + actions.name,
+                      },
+                      true
+                    )
+                  }}
+                >
+                  {c('Duplicate', 'Дублювати')}
+                </button>
+                <button
+                  className="btn danger"
+                  onClick={() => {
+                    setRemove(actions)
+                    setActions(undefined)
+                    open('delete')
+                  }}
+                >
+                  {t('piece.delete')}
+                </button>
+              </div>
+            </Modal>
           )}
-          {groups
-            .filter((g) => g.items.length)
-            .map((g) => (
-              <section key={g.name}>
-                <h3>{g.name}</h3>
-                {g.items.map((e) => (
-                  <div key={e.id} className="row entry">
-                    <button onClick={() => replace(e)}>
-                      {displayName(e)}
-                      {e.name !== displayName(e) && ' · ' + e.name}
-                      <span>
-                        {t('pieces')} · {e.pieces.length}　
-                        {range(e.pieces.flatMap((p) => readPiece(p).pitches))}　
-                        {t('exercise.tag.' + e.source)}
-                      </span>
-                    </button>
-                    {e.source !== 'preset' && (
-                      <button
-                        className="icon danger"
-                        aria-label={t('piece.delete') + ' ' + e.name}
-                        onClick={() => {
-                          setRemove(e)
-                          open('delete')
-                        }}
-                      >
-                        <TrashIcon />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </section>
-            ))}
-          <button className="link" onClick={close}>
-            {t('app.hideExercises')}
-          </button>
         </Modal>
       )}
       {panel === 'delete' && remove && (
@@ -782,7 +1016,13 @@ export default function MusicNotation() {
               <textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />
             </label>
             {panel === 'save' && (
-              <p>{saveToCloud ? t('cloudCopyHint') : library.user ? t('exercise.typeInfo.cloud') : t('localOnly')}</p>
+              <p>
+                {saveToCloud
+                  ? t('cloudCopyHint')
+                  : library.user
+                  ? t('exercise.typeInfo.cloud')
+                  : t('localOnly')}
+              </p>
             )}
             {library.error && <p role="alert">{library.error}</p>}
             <button className="btn primary" disabled={!name.trim() || library.busy}>
@@ -827,43 +1067,15 @@ export default function MusicNotation() {
         </Modal>
       )}
       {panel === 'variants' && (
-        <Modal title={t('exercise.variants.title')} close={close}>
-          {variants?.map((v, i) => (
-            <div className="row" key={i}>
-              <span>{v || t('exercise.variants.noLyrics')}</span>
-              <button
-                className="icon danger"
-                aria-label={t('exercise.variants.delete') + ' ' + v}
-                onClick={() => {
-                  const rest = variants.filter((_, j) => i !== j)
-                  setExercise({ ...exercise, variants: rest.length ? rest : undefined })
-                  updatePrefs({ variant: variant === i ? -1 : variant > i ? variant - 1 : variant })
-                }}
-              >
-                <TrashIcon />
-              </button>
-            </div>
-          ))}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              setExercise({ ...exercise, variants: [...(variants ?? []), newVariant.trim()] })
-              setNewVariant('')
-            }}
-          >
-            <label>
-              {t('lyrics')}
-              <input
-                value={newVariant}
-                placeholder={t('exercise.variants.addPlaceholder')}
-                onChange={(e) => setNewVariant(e.target.value)}
-              />
-            </label>
-            <button className="btn primary" disabled={!newVariant.trim()}>
-              {t('exercise.variants.add')}
-            </button>
-          </form>
-        </Modal>
+        <Variations
+          exercise={exercise}
+          piece={piece}
+          close={close}
+          change={(next) => {
+            setExercise(next)
+            updatePrefs({ variant: selected(next, variant).id })
+          }}
+        />
       )}
       {panel === 'share' && shareable && (
         <Modal title={t('share')} close={close}>

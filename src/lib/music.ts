@@ -1,3 +1,4 @@
+import { choices, validate } from './variations'
 import type { Exercise, Piece } from '../types/exercise'
 
 const names = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b']
@@ -54,7 +55,8 @@ function tokens(value: unknown, legacy: unknown, notes = false) {
 }
 
 export function normalize(raw: Partial<Exercise>, fallback: string): Exercise {
-  const variants = Array.isArray(raw.variants) ? raw.variants.filter((v) => typeof v === 'string') : []
+  validate(raw)
+  const variations = choices(raw)
   const description = Array.isArray(raw.description) ? raw.description.join('\n') : raw.description
   const pieces = Array.isArray(raw.pieces)
     ? raw.pieces.map((p: Piece & { notes?: unknown; lyrics?: unknown }, index) => ({
@@ -68,7 +70,8 @@ export function normalize(raw: Partial<Exercise>, fallback: string): Exercise {
     id: raw.id || Date.now().toString(),
     name: typeof raw.name === 'string' ? raw.name : fallback,
     description: typeof description === 'string' ? description : undefined,
-    variants: variants.length ? variants : undefined,
+    variations,
+    defaultVariationId: raw.defaultVariationId ?? variations[0].id,
     pieces: pieces.length ? pieces : [blankPiece()],
     createdAt: raw.createdAt ?? Date.now(),
     source: raw.id?.startsWith('preset:') ? 'preset' : raw.source ?? 'memory',
@@ -85,12 +88,13 @@ export const presets = Object.entries(files)
   )
   .sort((a, b) => a.name.localeCompare(b.name))
 
-export function content({ name, description, variants, pieces }: Exercise) {
+export function content({ name, description, variations, defaultVariationId, pieces }: Exercise) {
   return JSON.stringify(
     {
       name,
       description,
-      variants,
+      variations,
+      defaultVariationId,
       pieces: pieces.map(({ noteInput, lyricsInput }) => ({ noteInput, lyricsInput })),
     },
     null,
