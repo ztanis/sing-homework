@@ -27,7 +27,7 @@ test('practice and edit keep the same piece', async ({ page }) => {
   await expect(button('Copy piece')).toBeFocused()
   await page.locator('#lyrics').fill('Do Re Mi')
   await button('Practice').click()
-  await button('Share').click()
+  await expect(button('Share')).toBeDisabled()
   await expect(button('Copy practice link')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await button('Edit').click()
@@ -52,12 +52,15 @@ test('new exercise, undo, copy and save', async ({ page }) => {
   await page.getByRole('dialog').getByRole('textbox').first().fill('Morning')
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('heading', { name: 'Morning' })).toBeVisible()
+  await expect(button('Share')).toBeDisabled()
   await expect(button('Next piece')).toBeDisabled()
   await button('Playback settings').click()
   await expect(page.getByLabel('Sing with')).toHaveCount(0)
   await expect(page.getByLabel('Piano')).toBeVisible()
   await expect(page.getByLabel('Speed')).toBeVisible()
   await expect(button('Up a semitone')).toBeVisible()
+  await page.reload()
+  await expect(button('Share')).toBeDisabled()
 })
 
 test('auto play follows the score and stops on edit', async ({ page }) => {
@@ -100,7 +103,7 @@ for (const locale of ['en', 'uk'])
     }
   })
 
-test('practice link restores settings and custom edits export as JSON', async ({ page }) => {
+test('practice link restores settings and edited presets cannot be shared', async ({ page }) => {
   await page.goto('/')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await button('Playback settings').click()
@@ -128,17 +131,8 @@ test('practice link restores settings and custom edits export as JSON', async ({
   await button('Edit').click()
   await page.locator('#notes').fill('d e f')
   await button('Practice').click()
-  await button('Share').click()
-  const download = page.waitForEvent('download')
-  await button('Download exercise (.json)').click()
-  const file = await (await download).path()
-  await page.keyboard.press('Escape')
-  await button('Exercises').click()
-  await page.locator('input[type=file]').setInputFiles(file)
-  await button('Discard').click()
-  await expect(page.locator('.vf-stavenote')).toHaveCount(3)
-  await button('Edit').click()
-  await expect(page.locator('#notes')).toHaveValue('d e f')
+  await expect(button('Share')).toBeDisabled()
+  await expect(page).not.toHaveURL(/#exercise=/)
 })
 
 test('notation handles long phrases, flats, and the full preset range', async ({ page }) => {
@@ -295,4 +289,84 @@ test('Stop during a repeat cancels the upcoming piece', async ({ page }) => {
   await page.waitForTimeout(4000)
   await expect(page.getByRole('heading', { name: 'Piece 1' })).toBeVisible()
   await expect(page.locator('.sounding')).toHaveCount(0)
+})
+
+test('teacher shares a cloud exercise with signed-out students', async ({ page, browser }) => {
+  const shareId = 'c8015019-19ff-4e51-94a1-7426826d618a'
+  const exercise = {
+    name: 'Evening practice',
+    pieces: [{ id: 1, noteInput: 'c d e', lyricsInput: '' }],
+  }
+  await page.route('**/auth/v1/token*', route => route.fulfill({ json: {
+    access_token: 'test-token', refresh_token: 'test-refresh', expires_in: 3600,
+    token_type: 'bearer', user: { id: 'teacher', email: 'teacher@example.org' },
+  } }))
+  let uploads = 0
+  await page.route('**/rest/v1/exercises*', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: [] })
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().postDataJSON()).toMatchObject({ ...exercise, user_id: 'teacher' })
+    uploads++
+    if (uploads === 1) return route.fulfill({ status: 400, json: { message: 'Save failed' } })
+    return route.fulfill({ status: 201, json: {
+      ...exercise, id: '35afe24a-15ea-4537-85d8-6ba59447d31f', share_id: shareId,
+      created_at: new Date().toISOString(),
+    } })
+  })
+  await page.addInitScript((draft) => {
+    const local = { ...draft, id: 'local', source: 'memory', name: 'Private practice', createdAt: 1 }
+    localStorage.setItem('currentExercise', JSON.stringify(local))
+    localStorage.setItem('exercises', JSON.stringify([local]))
+  }, exercise)
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Sign in').click()
+  await page.locator('#auth-email').fill('teacher@example.org')
+  await page.locator('#auth-password').fill('test-password')
+  await page.locator('button[type=submit]').click()
+  await expect(page.getByText('teacher@example.org')).toBeVisible()
+  await expect(button('Share')).toHaveCount(0)
+  await page.setViewportSize({ width: 320, height: 720 })
+  await button('Save to cloud').click()
+  await page.keyboard.press('Escape')
+  expect(uploads).toBe(0)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await button('Save to cloud').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox').first().fill(exercise.name)
+  const confirm = dialog.getByRole('button', { name: 'Save to cloud' })
+  await confirm.click()
+  await expect(dialog.getByRole('alert')).toContainText('Save failed')
+  await confirm.click()
+  await expect(page.getByRole('heading', { name: exercise.name })).toBeVisible()
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('exercises')!))).toMatchObject([
+    { name: 'Private practice', source: 'memory' },
+  ])
+  await button('Playback settings').click()
+  await page.getByLabel('Speed').selectOption('0.75')
+  await button('Share').click()
+  const url = await page.getByRole('textbox').inputValue()
+  expect(url).toContain('#shared=' + shareId + '&speed=0.75')
+  await page.keyboard.press('Escape')
+  await button('Exercises').click()
+  await page.getByRole('button', { name: /^Private practice/ }).click()
+  await expect(button('Save to cloud')).toBeVisible()
+  const student = await browser.newPage()
+  await student.route('**/rest/v1/rpc/shared_exercise', route => {
+    expect(route.request().postDataJSON()).toEqual({ link_id: shareId })
+    return route.fulfill({ json: exercise })
+  })
+  await student.goto(url)
+  await expect(student.getByRole('heading', { name: exercise.name })).toBeVisible()
+  await student.getByRole('button', { name: 'Playback settings' }).click()
+  await expect(student.getByLabel('Speed')).toHaveValue('0.75')
+  await student.getByRole('button', { name: 'Exercises' }).click()
+  await expect(student.getByRole('dialog')).not.toContainText(exercise.name)
+  await student.keyboard.press('Escape')
+  await student.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(student.getByRole('button', { name: 'Save a copy' })).toBeVisible()
+  await student.route('**/rest/v1/rpc/shared_exercise', route => route.fulfill({ status: 406, json: {} }))
+  await student.reload()
+  await expect(student.getByRole('alert')).toHaveText('This exercise is unavailable.')
+  await student.close()
 })

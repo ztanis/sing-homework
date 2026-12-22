@@ -64,6 +64,7 @@ export function normalize(raw: Partial<Exercise>, fallback: string): Exercise {
       }))
     : []
   return {
+    shareId: raw.source === 'cloud' ? raw.shareId : undefined,
     id: raw.id || Date.now().toString(),
     name: typeof raw.name === 'string' ? raw.name : fallback,
     description: typeof description === 'string' ? description : undefined,

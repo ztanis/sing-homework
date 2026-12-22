@@ -4,6 +4,16 @@
 
 **Exercises** opens the library from either mode. The library lists complete exercises. The **Pieces** panel inside the workspace navigates the parts of one exercise.
 
+## Exercise types
+
+| Source | Storage and access | Sharing |
+| --- | --- | --- |
+| Preset | The platform provides these exercises to everyone on any device, without sign-in. | Anyone can share a practice link. |
+| Cloud | The server stores the exercise. Only the teacher who owns it can see it in My exercises and manage the original. | The teacher can share a link containing a unique ID. Anyone with the link can open that exercise in Practice without signing in. |
+| In memory | The browser stores the exercise locally for personal use. Clearing site data deletes it. | Sharing is unavailable. The teacher can save a separate cloud copy to share. |
+
+See [Practice sharing](practice.md#sharing) and the [sharing change request](change-request-exercise-sharing.md).
+
 ## Opening and searching
 
 Opening the dialog stops playback and clears the previous search. **Hide Exercises**, the close button or Escape returns to the current workspace without changing the selected exercise, piece or mode. Playback stays stopped.
@@ -13,7 +23,7 @@ Opening the dialog stops playback and clears the previous search. **Hide Exercis
 | My exercises | Signed-out users see exercises saved in this browser. On sign-in, cloud entries load in most recently updated order, followed by local entries. A successful save moves the saved entry to the front. |
 | Presets | Built-in exercises sorted by their stored names. Presets can be opened and copied but cannot be deleted. |
 
-Rows show the title, piece count, overall written pitch range and source. **In memory** means local browser storage. **Cloud** means an account entry. The range combines playable notes from all pieces before Practice transposition. An exercise with no playable pitches displays a dash.
+Rows show the title, piece count, overall written pitch range and source. The range combines playable notes from all pieces before Practice transposition. An exercise with no playable pitches displays a dash.
 
 Search filters both groups as the user types. It trims surrounding whitespace and matches substrings without regard to case. Both the localized display name and stored name are searchable. For example, searching for `Five-note` in English or `1-2-3-4-5-4-3-2-1` finds the same preset. Descriptions and lyrics are outside the search.
 
@@ -40,6 +50,8 @@ Selecting another exercise, starting a new one or importing a valid file while t
 This prompt covers in-app replacement. Opening a preset URL on a fresh page load takes precedence over the stored working exercise.
 
 ## Import
+
+Show Import and the file picker only on the local development server when `export_import_enabled=true`. The flag defaults to false. Production builds always omit these controls. The import checks below assume the flag is enabled.
 
 A minimal file with optional instructions, lyrics and a variant looks like this.
 

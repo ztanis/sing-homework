@@ -8,5 +8,10 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev -- --host 127.0.0.1 --port 5174 --strictPort',
     url: baseURL,
+    env: {
+      export_import_enabled: process.env.export_import_enabled ?? 'false',
+      VITE_SUPABASE_URL: 'https://test.supabase.invalid',
+      VITE_SUPABASE_ANON_KEY: 'test-key',
+    },
   },
 })

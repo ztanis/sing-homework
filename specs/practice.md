@@ -77,16 +77,20 @@ See the [pitch feedback tasks](tasks-pitch-feedback.md) and [browser tests](../e
 
 ## Sharing
 
-**Share** stops playback. For an unchanged preset, **Copy practice link** copies the current URL. The dialog also exposes the URL for manual copying if clipboard access fails.
+Sharing depends on the [exercise type](exercise-list.md#exercise-types). **Share** stops playback. **Copy practice link** copies the current URL for an unchanged preset or a link containing a unique ID for a saved cloud exercise. Anyone with a cloud link can practice the exercise without signing in. Only the owning teacher can change or delete the original.
 
-The URL fragment contains the preset slug and only nondefault settings. For example, `#exercise=1-2-3-4-5-4-3-2-1&variant=1&speed=0.75&transpose=1&autoPlay=1&pauseToRepeat=1&octaveLower=1` opens the five-note scale with Lip roll, slower playback, a one-semitone shift, auto play, repeat pauses and lower piano. Variant indices start at zero. The selected piece and playback position are omitted.
+For **In memory** exercises and local drafts, keep **Share** disabled while signed out. Once signed in, replace it with **Save to cloud**. Confirming creates a separate cloud copy and opens it with **Share** available. The local version remains private. For unsaved edits, require a cloud save before sharing the changes.
 
-Every exercise offers **Download exercise (.json)**. Edited presets and custom exercises use file sharing only. The file contains the current exercise content, including unsaved edits. See [Import](exercise-list.md#import) for the file format.
+For shareable exercises, the dialog also exposes the URL for manual copying if clipboard access fails. Only the local development server with `export_import_enabled=true` also offers a JSON download for [Import](exercise-list.md#import). Hide the download and file instructions by default and in all production builds.
+
+The preset URL fragment contains the preset slug and only nondefault settings. For example, `#exercise=1-2-3-4-5-4-3-2-1&variant=1&speed=0.75&transpose=1&autoPlay=1&pauseToRepeat=1&octaveLower=1` opens the five-note scale with Lip roll, slower playback, a one-semitone shift, auto play, repeat pauses and lower piano. Variant indices start at zero. The selected piece and playback position are omitted.
+
+See the [sharing change request](change-request-exercise-sharing.md) for cloud access and local sharing checks.
 
 ## Acceptance checks
 
 1. Open Five-note scale, expand Playback settings, choose Lip roll and 0.75×, then transpose up once. Piece 1 changes from C4–G4 to C♯4–G♯4. Choosing Octave lower leaves that written range intact.
 2. Enable Auto play and play Piece 1. When Piece 2 starts, switch to Edit. Playback stops and Piece 2 remains selected with its original notes.
-3. Open a copied preset link in a fresh browser. Verify Piece 1 and the shared settings. Change a note in Edit, return to Practice and verify that Share offers only the file.
+3. Open a copied preset link in a fresh browser. Verify Piece 1 and the shared settings. Change a note in Edit, return to Practice and verify that sharing the edited version requires saving it to the cloud.
 
 Implementation references include [workspace](../src/components/MusicNotation.tsx), [player](../src/components/usePlayer.ts), [score](../src/components/Score.tsx) and [browser tests](../e2e/workspace.spec.ts).

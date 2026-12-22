@@ -13,5 +13,6 @@ export interface Exercise {
   variants?: string[];
   pieces: Piece[];
   createdAt: number;
+  shareId?: string;
   source?: ExerciseSource;
 }

@@ -3,6 +3,7 @@ import { BackwardIcon, ForwardIcon, PlayIcon, StopIcon } from '@heroicons/react/
 import { Cog6ToothIcon, MinusIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { useI18n } from '../i18n'
 import { blankPiece, content, download, normalize, presets, range, readPiece, transpose } from '../lib/music'
+import { fetchSharedExercise } from '../lib/exercisesApi'
 import type { Exercise, Piece } from '../types/exercise'
 import { Score } from './Score'
 import { PitchHistory, usePitchHistory } from './PitchHistory'
@@ -40,6 +41,8 @@ export default function MusicNotation() {
   const player = usePlayer()
   const pitchHistory = usePitchHistory()
   const [initial] = useState(() => new URLSearchParams(location.hash.slice(1)))
+  const [linkState, setLinkState] = useState(initial.has('shared') ? 'loading' : 'ready')
+  const [shared, setShared] = useState<Exercise>()
   const [exercise, setExercise] = useState<Exercise>(() => {
     const stored = localStorage.getItem('currentExercise')
     return linked(initial) ?? (stored ? normalize(JSON.parse(stored), t('app.newExercise')) : presets[0])
@@ -65,7 +68,9 @@ export default function MusicNotation() {
   const file = useRef<HTMLInputElement>(null)
   const { pieces, variants } = exercise
   const preset = presets.find((e) => e.id === exercise.id)
-  const original = preset ?? library.items.find((e) => e.id === exercise.id)
+  const fromLink = shared && shared.id === exercise.id ? shared : undefined
+  const owned = library.items.find((e) => e.id === exercise.id)
+  const original = preset ?? fromLink ?? owned
   const dirty = useMemo(
     () =>
       original
@@ -80,10 +85,12 @@ export default function MusicNotation() {
           ),
     [original, exercise, pieces, variants, t]
   )
-  const shareable = Boolean(preset && !dirty)
+  const cloudId = fromLink?.shareId ?? (library.user && owned?.source === 'cloud' ? owned.shareId : undefined)
+  const shareable = !dirty && !!(preset || cloudId)
   const displayName = (e: Exercise) =>
     e.id === 'preset:1-2-3-4-5-4-3-2-1' && e.name === e.id.slice(7) ? t('scale') : e.name
-  const saveLabel = preset ? t('saveCopy') : original ? t('saveChanges') : t('modal.save.save')
+  const saveToCloud = !!library.user && exercise.source === 'memory'
+  const saveLabel = saveToCloud ? t('saveToCloud') : preset || fromLink ? t('saveCopy') : original ? t('saveChanges') : t('modal.save.save')
   const scores = useMemo(
     () => pieces.map((p) => readPiece(p, editing ? 0 : shift, editing ? undefined : variants?.[variant])),
     [pieces, editing, shift, variants, variant]
@@ -131,25 +138,56 @@ export default function MusicNotation() {
   }
 
   useEffect(() => {
-    localStorage.setItem('currentExercise', JSON.stringify(exercise))
-  }, [exercise])
+    const id = initial.get('shared')
+    if (id === null) return
+    let active = true
+    fetchSharedExercise(id).then((row) => {
+      if (!active) return
+      const next = normalize(row, '')
+      setShared(next)
+      setExercise(next)
+      setPrefs(settings(initial, next))
+      setEditing(false)
+      setLinkState('ready')
+    }).catch(() => {
+      if (active) setLinkState('error')
+    })
+    return () => { active = false }
+  }, [initial])
+
   useEffect(() => {
-    const params = new URLSearchParams()
-    if (shareable) {
-      params.set('exercise', slug(exercise))
-      if (variant >= 0) params.set('variant', String(variant))
-      if (speed !== 1) params.set('speed', String(speed))
-      if (shift) params.set('transpose', String(shift))
-      if (auto) params.set('autoPlay', '1')
-      if (pauseToRepeat) params.set('pauseToRepeat', '1')
-      if (lower) params.set('octaveLower', '1')
+    if (linkState === 'ready' && !fromLink) {
+      localStorage.setItem('currentExercise', JSON.stringify(exercise))
     }
-    const hash = shareable ? '#' + params.toString() : ''
-    if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash)
-  }, [exercise, shareable, variant, speed, shift, auto, pauseToRepeat, lower, panel])
+  }, [exercise, linkState, fromLink])
+
+  const practiceUrl = new URL(location.pathname, location.origin)
+  if (shareable) {
+    const params = new URLSearchParams()
+    if (cloudId) params.set('shared', cloudId)
+    else params.set('exercise', slug(exercise))
+    if (variant >= 0) params.set('variant', String(variant))
+    if (speed !== 1) params.set('speed', String(speed))
+    if (shift) params.set('transpose', String(shift))
+    if (auto) params.set('autoPlay', '1')
+    if (pauseToRepeat) params.set('pauseToRepeat', '1')
+    if (lower) params.set('octaveLower', '1')
+    practiceUrl.hash = params.toString()
+  } else practiceUrl.hash = ''
+  // Keep the teacher's private workspace separate from the student URL.
+  const hash = preset || fromLink ? practiceUrl.hash : ''
+  useEffect(() => {
+    if (linkState === 'ready' && location.hash !== hash) {
+      history.replaceState(null, '', location.pathname + location.search + hash)
+    }
+  }, [hash, linkState, panel])
   useEffect(() => {
     function navigate() {
       const hash = new URLSearchParams(location.hash.slice(1))
+      if (hash.has('shared') || linkState !== 'ready') {
+        location.reload()
+        return
+      }
       const next = linked(hash)
       if (next) replace(next, false, hash)
     }
@@ -210,11 +248,12 @@ export default function MusicNotation() {
       close()
       return
     }
-    const fresh = preset || (!library.user && exercise.source === 'cloud')
+    const fresh = preset || fromLink || (!library.user && exercise.source === 'cloud')
     const result = await library.change({
       ...draft,
       id: fresh ? Date.now().toString() : exercise.id,
       createdAt: fresh ? Date.now() : exercise.createdAt,
+      shareId: fresh ? undefined : draft.shareId,
       source: fresh ? 'memory' : exercise.source,
     })
     if (!result) return
@@ -301,6 +340,13 @@ export default function MusicNotation() {
           { name: t('presets'), items: presets.filter(match) },
         ]
       : []
+  if (linkState === 'loading') return <main role="status">{t('openingLink')}</main>
+  if (linkState === 'error') return (
+    <main>
+      <p role="alert">{t('unavailable')}</p>
+      <a className="btn" href={location.pathname}>Sing Homework</a>
+    </main>
+  )
   return (
     <div lang={locale}>
       <WorkspaceHeader
@@ -316,7 +362,8 @@ export default function MusicNotation() {
         }}
         save={() => details('save')}
         saveLabel={saveLabel}
-        share={() => open('share')}
+        saveToCloud={saveToCloud}
+        share={shareable ? () => open('share') : undefined}
         piano={piano}
       />
       <main>
@@ -330,6 +377,9 @@ export default function MusicNotation() {
           }
           edit={editing ? () => details('details') : undefined}
         />
+        {!editing && !shareable && !saveToCloud && (
+          <p className="mt-3">{t(library.user ? 'saveBeforeSharing' : 'saveToShare')}</p>
+        )}
         {!panel && message && (
           <p role="status" className="mt-3">
             {message}
@@ -607,20 +657,24 @@ export default function MusicNotation() {
             >
               {t('app.newExercise')}
             </button>
-            <button className="btn" onClick={() => file.current?.click()}>
-              {t('app.import')}
-            </button>
-            <input
-              hidden
-              ref={file}
-              type="file"
-              accept=".json,application/json"
-              onChange={(e) => {
-                const selected = e.target.files?.[0]
-                if (selected) void importFile(selected)
-                e.target.value = ''
-              }}
-            />
+            {__EXPORT_IMPORT_ENABLED__ && (
+              <>
+                <button className="btn" onClick={() => file.current?.click()}>
+                  {t('app.import')}
+                </button>
+                <input
+                  hidden
+                  ref={file}
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={(e) => {
+                    const selected = e.target.files?.[0]
+                    if (selected) void importFile(selected)
+                    e.target.value = ''
+                  }}
+                />
+              </>
+            )}
           </div>
           <input
             type="search"
@@ -727,7 +781,9 @@ export default function MusicNotation() {
               {t('modal.save.description')}
               <textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />
             </label>
-            {panel === 'save' && <p>{library.user ? t('exercise.typeInfo.cloud') : t('localOnly')}</p>}
+            {panel === 'save' && (
+              <p>{saveToCloud ? t('cloudCopyHint') : library.user ? t('exercise.typeInfo.cloud') : t('localOnly')}</p>
+            )}
             {library.error && <p role="alert">{library.error}</p>}
             <button className="btn primary" disabled={!name.trim() || library.busy}>
               {panel === 'details' ? t('apply') : saveLabel}
@@ -809,37 +865,37 @@ export default function MusicNotation() {
           </form>
         </Modal>
       )}
-      {panel === 'share' && (
+      {panel === 'share' && shareable && (
         <Modal title={t('share')} close={close}>
-          {shareable && (
+          <p>{t(cloudId ? 'cloudLink' : 'included')}</p>
+          <input
+            readOnly
+            aria-label={t('copyLink')}
+            value={practiceUrl.href}
+            onFocus={(e) => e.target.select()}
+          />
+          <button
+            className="btn primary"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(practiceUrl.href)
+                setCopied(true)
+              } catch {
+                setMessage(t('manual'))
+              }
+            }}
+          >
+            {copied ? t('copied') : t('copyLink')}
+          </button>
+          {message && <p role="status">{message}</p>}
+          {__EXPORT_IMPORT_ENABLED__ && (
             <>
-              <p>{t('included')}</p>
-              <input
-                readOnly
-                aria-label={t('copyLink')}
-                value={location.href}
-                onFocus={(e) => e.target.select()}
-              />
-              <button
-                className="btn primary"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(location.href)
-                    setCopied(true)
-                  } catch {
-                    setMessage(t('manual'))
-                  }
-                }}
-              >
-                {copied ? t('copied') : t('copyLink')}
+              <p>{t('fileHint')}</p>
+              <button className="btn" onClick={() => download(exercise)}>
+                {t('download')}
               </button>
-              {message && <p role="status">{message}</p>}
             </>
           )}
-          <p>{t('fileHint')}</p>
-          <button className="btn" onClick={() => download(exercise)}>
-            {t('download')}
-          </button>
         </Modal>
       )}
       {panel === 'help' && (

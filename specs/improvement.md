@@ -30,7 +30,7 @@ Show **Save a copy** for presets and **Save changes** for owned exercises. Prese
 
 ## Find and share homework
 
-Exercises opens a searchable library with My exercises and Presets, plus New and Import. Show exercise name, piece count and range. If a search has no matches, offer Clear search. If an imported file fails, keep the current exercise open and explain what needs correcting. After saving, return to the same piece and offer Share.
+Exercises opens a searchable library with My exercises and Presets, plus New and Import. Show exercise name, piece count and range. If a search has no matches, offer Clear search. If an imported file fails, keep the current exercise open and explain what needs correcting. After saving, return to the same piece and offer Share for cloud saves.
 
 ## Visual and interaction rules
 
@@ -84,11 +84,7 @@ The piece header uses a clickable div with an Expand span. The Delete handler im
 
 ## P2 — Explain sharing at the point of use
 
-Export sits beside Save without explaining what a student receives. The [README](../README.md#save-and-share-homework) distinguishes preset links from custom exercise files.
-
-Add a Share action. For an unchanged preset, offer **Copy practice link** and summarize the included playback settings. For edited or custom work, offer **Download exercise (.json)** with a brief reminder that students use Import and playback settings are separate. Keep local versus cloud storage information in Save.
-
-**Done when** a copied preset link restores the chosen variant and speed in a fresh browser session, and an edited preset offers a file that imports with the edits intact.
+Follow the [sharing change request](change-request-exercise-sharing.md). Offer **Copy practice link** for unchanged presets and saved cloud exercises. Explain that local exercises must be saved to the cloud before sharing.
 
 ## Verification
 

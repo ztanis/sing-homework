@@ -4,6 +4,7 @@ import { supabase } from './supabase';
 
 type ExerciseRow = {
   id: string;
+  share_id: string;
   name: string;
   description: string | null;
   variants: string[] | null;
@@ -26,6 +27,7 @@ function throwIfError(error: unknown): asserts error is null {
 function rowToExercise(row: ExerciseRow): Exercise {
   return {
     id: row.id,
+    shareId: row.share_id,
     name: row.name,
     description: row.description ?? undefined,
     variants: Array.isArray(row.variants) && row.variants.length > 0 ? row.variants : undefined,
@@ -40,7 +42,7 @@ export async function fetchUserExercises(): Promise<Exercise[]> {
 
   const { data, error } = await supabase
     .from('exercises')
-    .select('id, name, description, variants, pieces, created_at, updated_at')
+    .select('id, share_id, name, description, variants, pieces, created_at, updated_at')
     .order('updated_at', { ascending: false });
 
   throwIfError(error);
@@ -67,7 +69,7 @@ export async function upsertUserExercise(
       .from('exercises')
       .update(payload)
       .eq('id', exercise.id)
-      .select('id, name, description, variants, pieces, created_at, updated_at')
+      .select('id, share_id, name, description, variants, pieces, created_at, updated_at')
       .maybeSingle();
 
     throwIfError(error);
@@ -80,7 +82,7 @@ export async function upsertUserExercise(
   const { data, error } = await supabase
     .from('exercises')
     .insert(payload)
-    .select('id, name, description, variants, pieces, created_at, updated_at')
+    .select('id, share_id, name, description, variants, pieces, created_at, updated_at')
     .maybeSingle();
 
   throwIfError(error);
@@ -98,4 +100,21 @@ export async function deleteUserExercise(id: string): Promise<void> {
 
   const { error } = await supabase.from('exercises').delete().eq('id', id);
   throwIfError(error);
+}
+
+export async function fetchSharedExercise(linkId: string): Promise<Exercise> {
+  if (!supabase || !isUuid(linkId)) throw new Error('Invalid practice link');
+  const { data, error } = await supabase.rpc('shared_exercise', { link_id: linkId }).single();
+  throwIfError(error);
+  const row = data as Pick<ExerciseRow, 'name' | 'description' | 'variants' | 'pieces'>;
+  return {
+    id: 'shared:' + linkId,
+    shareId: linkId,
+    source: 'cloud',
+    name: row.name,
+    description: row.description ?? undefined,
+    variants: row.variants ?? undefined,
+    pieces: row.pieces,
+    createdAt: Date.now(),
+  };
 }

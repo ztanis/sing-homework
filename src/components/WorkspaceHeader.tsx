@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowUpTrayIcon, Bars3Icon, ChevronDownIcon, PencilSquareIcon } from '@heroicons/react/24/outline'
+import { ArrowUpTrayIcon, Bars3Icon, ChevronDownIcon, CloudArrowUpIcon, PencilSquareIcon } from '@heroicons/react/24/outline'
 import { AuthPanel } from './AuthPanel'
 import { useI18n } from '../i18n'
 
@@ -26,7 +26,8 @@ type HeaderProps = {
   library: () => void
   save: () => void
   saveLabel: string
-  share: () => void
+  saveToCloud: boolean
+  share?: () => void
   piano: ReactNode
 }
 
@@ -36,6 +37,7 @@ export function WorkspaceHeader({
   library,
   save,
   saveLabel,
+  saveToCloud,
   share,
   piano,
 }: HeaderProps) {
@@ -89,13 +91,13 @@ export function WorkspaceHeader({
           </button>
         </div>
       </nav>
-      {editing ? (
-        <button className="btn primary action" onClick={save}>
+      {editing || saveToCloud ? (
+        <button className="btn primary action" onClick={save} aria-label={saveToCloud ? saveLabel : undefined}>
           <span>{saveLabel}</span>
-          <b>{t('modal.save.save')}</b>
+          <b>{saveToCloud ? <CloudArrowUpIcon /> : t('modal.save.save')}</b>
         </button>
       ) : (
-        <button className="btn action" onClick={share} aria-label={t('share')}>
+        <button className="btn action" disabled={!share} onClick={share} aria-label={t('share')}>
           <ArrowUpTrayIcon />
           <span>{t('share')}</span>
         </button>

@@ -9,7 +9,7 @@ Edit lets a teacher or singer change an exercise while viewing the score for the
 - **Edit** stops playback and keeps the current exercise and piece. The editor uses the written notes and original lyrics even when Practice has a transpose offset or lyrics variant selected.
 - **Exercises → New Exercise** opens Edit with one blank piece, focuses Notes and clears the previous lyrics selection.
 - **Practice** stops preview and shows the draft with the practice settings reapplied. Switching modes does not save to the library.
-- The browser stores the working exercise under `currentExercise`. The app marks changed content as **Unsaved**. Replacing a changed draft invokes the [save, discard or cancel flow](exercise-list.md#replacing-a-draft).
+- The browser stores the working exercise under `currentExercise`. Opening a cloud practice link leaves that draft intact. Edits to a linked exercise stay in the tab until the student saves a copy. The app marks changed content as **Unsaved**. Replacing a changed draft invokes the [save, discard or cancel flow](exercise-list.md#replacing-a-draft).
 
 ## Writing a piece
 

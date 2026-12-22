@@ -58,8 +58,8 @@ Use lowercase note names from `a` to `g`. You can add a sharp (`f#4`), a flat (`
 | Goal | How it works |
 | --- | --- |
 | Share a built-in exercise | Choose a preset, adjust the playback settings, and choose **Share → Copy practice link**. The link opens the preset with those settings and the selected lyrics variant. |
-| Share a custom or edited exercise | In Practice, choose **Share → Download exercise (.json)** and send the JSON file to the student. They choose **Exercises → Import** and select the file. The file contains the exercise, including notes, lyrics, variants, and description. Playback settings stay separate. |
-| Save without an account | Exercises labeled **In memory** use this browser's local storage. Export a backup before clearing browser data or switching devices. |
+| Share a custom or edited exercise | For a local exercise, sign in and choose **Save to cloud** in Practice. Confirm the save, then choose **Share → Copy practice link**. Anyone with the link can practice the latest saved version without signing in. Deleting the cloud exercise invalidates the link. |
+| Keep an exercise local | Save while signed out. Sharing is disabled for this browser-only copy. Clearing site data deletes it. |
 | Use your library on another device | When cloud storage is configured, sign in with email and password and save to **Cloud**. Sign in with the same account on the other device. Cloud saves do not automatically appear in a student's library. |
 
 ## Requirements for practice
@@ -81,9 +81,13 @@ npm run dev
 
 Open [http://localhost:5173](http://localhost:5173). Without Supabase, the app saves exercises in this browser.
 
+### Optional JSON tools
+
+JSON import and export are hidden by default. To enable **Exercises → Import** and **Share → Download exercise (.json)** for local development, set `export_import_enabled=true` in `.env.local` and restart the dev server. For a single run, use `export_import_enabled=true npm run dev`. Production builds always hide both controls. Practice links work independently of this setting.
+
 ### Optional cloud storage
 
-1. Create a Supabase project with email and password authentication enabled. Run [supabase/schema.sql](supabase/schema.sql) in the SQL Editor to create the exercises table and per-user access policies.
+1. Create a Supabase project with email and password authentication enabled. Run [supabase/schema.sql](supabase/schema.sql) in the SQL Editor to create the exercises table and per-user access policies. For existing installations missing `share_id`, apply the [exercise sharing migration](supabase/migrations/20261222172725_exercise_sharing.sql) before deploying cloud sharing.
 2. For local development, set the authentication Site URL to `http://localhost:5173` and add it to the allowed redirect URLs.
 3. Copy [.env.example](.env.example) to `.env.local` and fill in the project's URL and public client key.
 
