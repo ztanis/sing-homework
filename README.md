@@ -12,7 +12,11 @@ A student may remember the warm-up from a lesson but forget the starting pitch, 
 
 ## Try a warm-up
 
-1. Open **Exercises** and choose **Five-note scale** (1-2-3-4-5-4-3-2-1).
+Open **Exercises → Presets** for a six-step **Daily warm-up**. Start with a gentle hum and a lip roll siren, then try repeated notes, the five-note scale, a major triad and descending steps. Each row opens with the sound shown beneath its title. **More exercises** contains the longer scales, intervals and arpeggios.
+
+When a demonstration is available, the **YouTube** link beside **Sing with** opens it in a new tab. To try the five-note lip roll, follow these steps.
+
+1. Choose **Five-note scale** (1-2-3-4-5-4-3-2-1).
 2. In **Practice**, choose **Sing with → Lip roll** above the score. Open **Playback settings** beside **Next** for speed and transposition.
 3. Press **Play** on **Piece 1**. Listen once, then sing along. Try **0.75×** if you need more time between notes.
 4. Use **Transpose** to move the exercise up or down in semitones. To hear a lower piano reference while keeping the written notes unchanged, choose **Piano → Octave lower**. Select the gear again to hide the settings without interrupting playback.

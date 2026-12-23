@@ -1,13 +1,13 @@
 {
   "name": "Major triad · 1-3-5-3-1",
-  "description": "Beginner · Learn to hear the three notes of a major chord. Imagine the middle note before you sing it, then match it again on the way down.",
+  "description": "Beginner · Sing the three notes of a major chord up and back. Aim for each pitch without sliding.",
   "defaultVariationId": "legacy-0",
   "variations": [
     {
       "id": "legacy-0",
       "name": "Humming",
       "mode": "silent",
-      "description": "Check the size of each skip by humming softly. Aim straight for the next pitch without sliding."
+      "description": "Hum a soft “mm” with your lips together. Match the middle note on the way back."
     }
   ],
   "pieces": [

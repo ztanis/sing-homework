@@ -1,35 +1,46 @@
 {
   "name": "Major scale · Legato",
-  "description": "Intermediate · Connect eight pitches in one phrase. Listen for the smaller steps from mi to fa and ti to do, and keep the sound moving through both.",
+  "description": "Intermediate · Connect all eight notes of the major scale in one smooth phrase.",
   "defaultVariationId": "legacy-0",
   "variations": [
     {
       "id": "legacy-0",
       "name": "Ah",
       "mode": "silent",
-      "description": "Practise singing a full scale on one breath. Start softly and carry one open ah to the octave."
+      "description": "Take an easy breath and sing one open “ah” all the way up.",
+      "youtube": { "id": "NbcvsL2dJL4" }
     },
     {
       "id": "legacy-1",
       "name": "Ee",
       "mode": "silent",
-      "description": "Keep the vowel consistent as you climb. Sing one long ee and let the corners of your mouth stay relaxed."
+      "description": "Hold one “ee” as in “see”. Keep the corners of your mouth relaxed.",
+      "youtube": { "id": "NbcvsL2dJL4" }
     },
     {
       "id": "legacy-2",
       "name": "Oo",
       "mode": "silent",
-      "description": "Even out the volume near the top. Round your lips gently and keep the last two notes as soft as the first two."
+      "description": "Round your lips for one long “oo”. Keep the volume even as you climb.",
+      "youtube": { "id": "NbcvsL2dJL4" }
     },
     {
       "id": "solfege",
       "name": "Do to do",
       "mode": "custom",
-      "description": "Learn to hear each degree of the scale. Think of the final do while you sing ti just below it.",
-      "text": "do re mi fa sol la ti do"
+      "description": "Sing one syllable per note. Listen for half steps from “mi” to “fa” and “ti” to “do”.",
+      "text": "do re mi fa sol la ti do",
+      "youtube": { "id": "t25JmuSStiw" }
     }
   ],
   "pieces": [
-    { "noteInput": "c d e f | g a b c5", "lyricsInput": "" }
+    { "noteInput": "c d e f | g a b c5", "lyricsInput": "" },
+    { "noteInput": "c# d# f f# | g# a# c5 c#5", "lyricsInput": "" },
+    { "noteInput": "d e f# g | a b c#5 d5", "lyricsInput": "" },
+    { "noteInput": "d# f g g# | a# c5 d5 d#5", "lyricsInput": "" },
+    { "noteInput": "e f# g# a | b c#5 d#5 e5", "lyricsInput": "" },
+    { "noteInput": "f g a a# | c5 d5 e5 f5", "lyricsInput": "" },
+    { "noteInput": "f# g# a# b | c#5 d#5 f5 f#5", "lyricsInput": "" },
+    { "noteInput": "g a b c5 | d5 e5 f#5 g5", "lyricsInput": "" }
   ]
 }

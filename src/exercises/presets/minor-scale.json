@@ -1,26 +1,32 @@
 {
   "name": "Minor five-note scale",
-  "description": "Intermediate · Hear how a lowered third changes the sound of the major pattern. Sing the second and third notes just a half step apart in both directions.",
+  "description": "Intermediate · Sing five notes up and back. The lower third gives this scale its minor sound.",
   "defaultVariationId": "solfege",
   "variations": [
     {
       "id": "solfege",
       "name": "Minor solfège",
       "mode": "custom",
-      "description": "Learn the sound of the minor third. Sing me like “may” and aim for the same pitch each time it returns.",
+      "description": "Sing “me” like “may”, a half step above “re” in both directions.",
       "text": "do re me fa sol fa me re do"
     },
     {
       "id": "na",
       "name": "Na",
       "mode": "custom",
-      "description": "Check that you can hear the minor sound without syllable cues. Keep the ah steady and listen for the small step back to the second note.",
+      "description": "Sing “na” on each note. Listen for the small step between the second and third notes.",
       "text": "na na na na na na na na na"
     }
   ],
   "pieces": [
     { "noteInput": "c d eb f | g f eb d | c", "lyricsInput": "" },
     { "noteInput": "c# d# e f# | g# f# e d# | c#", "lyricsInput": "" },
-    { "noteInput": "d e f g | a g f e | d", "lyricsInput": "" }
+    { "noteInput": "d e f g | a g f e | d", "lyricsInput": "" },
+    { "noteInput": "d# f f# g# | a# g# f# f | d#", "lyricsInput": "" },
+    { "noteInput": "e f# g a | b a g f# | e", "lyricsInput": "" },
+    { "noteInput": "f g g# a# | c5 a# g# g | f", "lyricsInput": "" },
+    { "noteInput": "f# g# a b | c#5 b a g# | f#", "lyricsInput": "" },
+    { "noteInput": "g a a# c5 | d5 c5 a# a | g", "lyricsInput": "" },
+    { "noteInput": "g# a# b c#5 | d#5 c#5 b a# | g#", "lyricsInput": "" }
   ]
 }

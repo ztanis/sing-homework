@@ -1,31 +1,31 @@
 {
   "name": "Extended arpeggio · Tenth",
-  "description": "Intermediate · Reach the third above the octave and return in tune. Transpose down until the peak feels easy, then listen for the octave on both sides of it.",
+  "description": "Intermediate · Sing up to a third above the octave and back. Transpose down if the top feels high.",
   "defaultVariationId": "legacy-0",
   "variations": [
     {
       "id": "legacy-0",
       "name": "Ah",
       "mode": "silent",
-      "description": "Keep the upper notes connected. Sing one long ah and let your jaw move freely as you pass the octave."
+      "description": "Sing one open “ah”. Let your jaw stay loose as you pass the octave."
     },
     {
       "id": "legacy-1",
       "name": "Oo",
       "mode": "silent",
-      "description": "Practise a quiet turn at the peak. Sustain a rounded oo and keep the highest note light."
+      "description": "Keep your lips rounded for “oo” and sing the highest note lightly."
     },
     {
       "id": "legacy-2",
       "name": "Oh",
       "mode": "silent",
-      "description": "Make the two octave notes match. Hold one pure oh without closing into oo on the descent."
+      "description": "Hold one “oh”. Keep the vowel open as you come back down."
     },
     {
       "id": "legacy-3",
       "name": "Ee",
       "mode": "silent",
-      "description": "Keep the high third clear. Sing a continuous ee with relaxed lips and listen for the same vowel a full octave lower."
+      "description": "Sing one long “ee” with relaxed lips. Keep it clear at the top."
     }
   ],
   "pieces": [

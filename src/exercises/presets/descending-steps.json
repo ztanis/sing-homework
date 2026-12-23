@@ -1,26 +1,34 @@
 {
   "name": "Descending steps · 5-4-3-2-1",
-  "description": "Beginner · Learn to start above the home note and stay in tune on the way down. Hear the first pitch before you enter and give the last note a full beat.",
+  "description": "Beginner · Start on the highest note and sing down one step at a time.",
   "defaultVariationId": "solfege",
   "variations": [
     {
       "id": "solfege",
       "name": "Sol–fa–mi–re–do",
       "mode": "custom",
-      "description": "Learn where the small step falls. Sing fa to mi just a half step apart.",
-      "text": "sol fa mi re do"
+      "description": "Sing one syllable per note. Listen for the half step from “fa” to “mi”.",
+      "text": "sol fa mi re do",
+      "youtube": { "id": "fz6wyrKn2NQ" }
     },
     {
       "id": "noo",
       "name": "Noo",
       "mode": "custom",
-      "description": "Keep the lower notes clear. Touch the N lightly and keep the oo as audible at the bottom as at the top.",
-      "text": "noo noo noo noo noo"
+      "description": "Start each “noo” with a light “n”. Keep the last “oo” as clear as the first.",
+      "text": "noo noo noo noo noo",
+      "youtube": { "id": "s3X0PkWXd50", "exercise": 4 }
     }
   ],
   "pieces": [
     { "noteInput": "g f e d | c", "lyricsInput": "" },
     { "noteInput": "g# f# f d# | c#", "lyricsInput": "" },
-    { "noteInput": "a g f# e | d", "lyricsInput": "" }
+    { "noteInput": "a g f# e | d", "lyricsInput": "" },
+    { "noteInput": "a# g# g f | d#", "lyricsInput": "" },
+    { "noteInput": "b a g# f# | e", "lyricsInput": "" },
+    { "noteInput": "c5 a# a g | f", "lyricsInput": "" },
+    { "noteInput": "c#5 b a# g# | f#", "lyricsInput": "" },
+    { "noteInput": "d5 c5 b a | g", "lyricsInput": "" },
+    { "noteInput": "d#5 c#5 c5 a# | g#", "lyricsInput": "" }
   ]
 }

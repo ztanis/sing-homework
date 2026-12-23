@@ -1,8 +1,9 @@
 import LandingPage from './LandingPage'
 import { readStorage } from '../lib/storage'
 import { Lists } from './Lists'
+import { PresetLibrary } from './PresetLibrary'
 import type { PracticeList } from '../lib/lists'
-import { Variations, Guidance, useCopy } from './Variations'
+import { Variations, VariationVideo, Guidance, useCopy } from './Variations'
 import { choices, selected, syllables, label } from '../lib/variations'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackwardIcon, ForwardIcon, PlayIcon, StopIcon } from '@heroicons/react/24/solid'
@@ -214,14 +215,19 @@ export default function MusicNotation() {
     setPrefs({ ...prefs, ...patch })
   }
   // Keep the requested destination until the user saves, discards or cancels.
-  function replace(next: Exercise, edit = false, hash?: URLSearchParams, destination?: typeof context) {
+  function replace(
+    next: Exercise,
+    edit = false,
+    playback = { ...prefs, variant: selected(next).id },
+    destination?: typeof context
+  ) {
     const apply = () => {
       player.stop()
       if (library.items.some((item) => item.id === next.id)) rememberExercise(next.id)
       setContext(destination)
       if (next.id.startsWith('list:')) setShared(next)
       setExercise(next)
-      setPrefs(hash ? settings(hash, next) : { ...prefs, variant: selected(next).id })
+      setPrefs(playback)
       setIndex(0)
       setEditing(edit)
       setSettingsOpen(false)
@@ -319,7 +325,7 @@ export default function MusicNotation() {
         return
       }
       const next = linked(hash)
-      if (next) replace(next, false, hash)
+      if (next) replace(next, false, settings(hash, next))
     }
     window.addEventListener('popstate', onHistoryChange)
     window.addEventListener('hashchange', navigate)
@@ -490,7 +496,7 @@ export default function MusicNotation() {
           { key: 'mine', name: t('mine'), items: personal },
           { key: 'presets', name: t('presets'), items: presets },
         ]
-          .filter((g) => search || tab === g.key)
+          .filter((g) => search || (tab === 'mine' && g.key === 'mine'))
           .map((g) => ({
             ...g,
             items: search
@@ -587,9 +593,10 @@ export default function MusicNotation() {
             {!editing && (
               <div className="variation-choice">
                 {variants.length > 1 ? (
-                  <label>
-                    {t('sing')}
+                  <>
+                    <label htmlFor="variation">{t('sing')}</label>
                     <select
+                      id="variation"
                       value={variants.indexOf(activeVariation) - 1}
                       onChange={(e) => updatePrefs({ variant: variants[Number(e.target.value) + 1].id })}
                     >
@@ -602,12 +609,13 @@ export default function MusicNotation() {
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </>
                 ) : (
                   (activeVariation.name !== 'Original lyrics' || activeVariation.description) && (
                     <strong>{label(activeVariation, t)}</strong>
                   )
                 )}
+                <VariationVideo video={activeVariation.youtube} stop={player.stop} />
                 {activeVariation.description && (
                   <Guidance key={activeVariation.id} text={activeVariation.description} />
                 )}
@@ -949,6 +957,13 @@ export default function MusicNotation() {
             {library.busy && <p>{t('auth.working')}</p>}
             {(library.error || message) && <p role="alert">{message || library.error}</p>}
             {search && !listMatches && groups.every((g) => !g.items.length) && <p>{t('noMatch')}</p>}
+            {!search && tab === 'presets' && (
+              <PresetLibrary
+                presets={presets}
+                current={exercise.id}
+                choose={(e, variant) => replace(e, false, { ...prefs, variant })}
+              />
+            )}
             {groups
               .filter((g) => g.items.length)
               .map((g) => (

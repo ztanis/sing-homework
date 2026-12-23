@@ -1,24 +1,32 @@
 {
-  "name": "Lip Roll Siren",
-  "description": "Beginner · Connect low and high notes in one smooth glide. Use the piano notes as landmarks and slide between them, up a fifth and back.",
+  "name": "Siren · 1-5-1",
+  "description": "Beginner · Slide up to the second piano note and back in one continuous sound.",
   "defaultVariationId": "legacy-0",
   "variations": [
     {
       "id": "legacy-0",
       "name": "Lip roll",
       "mode": "silent",
-      "description": "A steady flutter helps you hear any breaks in the slide. Keep your lips loose as you turn at the top."
+      "description": "Blow gently through loose lips. Add your voice and keep the flutter going as you glide.",
+      "youtube": { "id": "7z9r-4KEbFY" }
     },
     {
       "id": "legacy-1",
       "name": "Tongue trill",
       "mode": "silent",
-      "description": "Practise gliding with a relaxed tongue. Let the tip roll gently behind your upper teeth all the way down."
+      "description": "Roll a soft “r” behind your upper teeth. Keep it going as you slide back down.",
+      "youtube": { "id": "yJ6_HAvNDjg", "start": 139 }
     }
   ],
   "pieces": [
     { "noteInput": "c g c", "lyricsInput": "" },
     { "noteInput": "c# g# c#", "lyricsInput": "" },
-    { "noteInput": "d a d", "lyricsInput": "" }
+    { "noteInput": "d a d", "lyricsInput": "" },
+    { "noteInput": "d# a# d#", "lyricsInput": "" },
+    { "noteInput": "e b e", "lyricsInput": "" },
+    { "noteInput": "f c5 f", "lyricsInput": "" },
+    { "noteInput": "f# c#5 f#", "lyricsInput": "" },
+    { "noteInput": "g d5 g", "lyricsInput": "" },
+    { "noteInput": "g# d#5 g#", "lyricsInput": "" }
   ]
 }

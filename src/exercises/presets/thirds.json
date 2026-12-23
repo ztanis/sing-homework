@@ -1,26 +1,32 @@
 {
   "name": "Scale in thirds",
-  "description": "Intermediate · Alternate a skip up with a step down. Practise each pair slowly, then join the pairs without speeding up the downward steps.",
+  "description": "Intermediate · Skip up a third, then step down to start the next pair.",
   "defaultVariationId": "solfege",
   "variations": [
     {
       "id": "solfege",
       "name": "Paired solfège",
       "mode": "custom",
-      "description": "Hear how the thirds change size. Sing do–mi and re–fa in pairs, listening for the narrower gap in re–fa.",
-      "text": "do mi re fa mi sol fa la sol ti la do"
+      "description": "Sing “do–mi”, then “re–fa”. Listen for the smaller jump in the second pair.",
+      "text": "do mi re fa mi sol fa la sol ti la do",
+      "youtube": { "id": "fz6wyrKn2NQ", "start": 33 }
     },
     {
       "id": "da",
       "name": "Da",
       "mode": "custom",
-      "description": "Practise agility with a clear pulse. Tap each D lightly and give both notes of every pair equal time.",
+      "description": "Sing a light “da” on each note. Give both notes of each pair the same length.",
       "text": "da da da da da da da da da da da da"
     }
   ],
   "pieces": [
     { "noteInput": "c e d f | e g f a | g b a c5", "lyricsInput": "" },
     { "noteInput": "c# f d# f# | f g# f# a# | g# c5 a# c#5", "lyricsInput": "" },
-    { "noteInput": "d f# e g | f# a g b | a c#5 b d5", "lyricsInput": "" }
+    { "noteInput": "d f# e g | f# a g b | a c#5 b d5", "lyricsInput": "" },
+    { "noteInput": "d# g f g# | g a# g# c5 | a# d5 c5 d#5", "lyricsInput": "" },
+    { "noteInput": "e g# f# a | g# b a c#5 | b d#5 c#5 e5", "lyricsInput": "" },
+    { "noteInput": "f a g a# | a c5 a# d5 | c5 e5 d5 f5", "lyricsInput": "" },
+    { "noteInput": "f# a# g# b | a# c#5 b d#5 | c#5 f5 d#5 f#5", "lyricsInput": "" },
+    { "noteInput": "g b a c5 | b d5 c5 e5 | d5 f#5 e5 g5", "lyricsInput": "" }
   ]
 }

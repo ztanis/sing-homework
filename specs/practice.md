@@ -25,7 +25,9 @@ At 1×, each pitch sounds for 0.5 seconds followed by a 0.1-second gap. Speed sc
 
 ### Singing variations
 
-Choose **Sing with** above the score to switch techniques. Guidance and syllables update together. Playback stops and the current piece stays selected. Opening an exercise selects its configured default unless a practice link specifies another variation.
+Choose **Sing with** above the score to switch techniques. Guidance, syllables and any YouTube link update together. Playback stops and the current piece stays selected. The **Daily warm-up** rows select the suggested sound. Practice links can specify a variation. Other entries use the saved default.
+
+When a matching video is available, the **YouTube** link stops playback and opens a new tab. It starts at the relevant chapter when available or names the exercise number in a longer lesson.
 
 From a teacher list, use **Back to** to return to the list. **Next exercise** appears on the final piece when another available exercise follows. Auto play stays within the exercise.
 

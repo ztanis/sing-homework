@@ -1,19 +1,19 @@
 {
   "name": "Octave arpeggio",
-  "description": "Intermediate · Hear a major chord across an octave. Choose a comfortable key with Transpose and imagine the top note before you leave the fifth.",
+  "description": "Intermediate · Sing a major chord up to the octave and back. Choose a comfortable key.",
   "defaultVariationId": "legacy-0",
   "variations": [
     {
       "id": "legacy-0",
       "name": "Oo",
       "mode": "silent",
-      "description": "Connect the leap to the octave with an even tone. Keep the lips gently rounded and carry one oo through the turn."
+      "description": "Round your lips and carry one “oo” over the top note and back down."
     },
     {
       "id": "legacy-1",
       "name": "Ih",
       "mode": "silent",
-      "description": "Keep the vowel clear on the way down. Sustain the ih in sit and listen for the same vowel on the first and last notes."
+      "description": "Hold the “ih” in “sit”. Listen for the same vowel on the first and last notes."
     }
   ],
   "pieces": [

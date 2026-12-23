@@ -8,6 +8,68 @@ test('open and close the exercises menu', async ({ page }) => {
   await expect(open).toBeVisible()
 })
 
+test('daily warm-up offers six sounds in order and keeps the rest of the library accessible', async ({ page }) => {
+  await page.goto('/#exercise=1-2-3-4-5-4-3-2-1&speed=0.75')
+  const library = page.getByRole('button', { name: 'Exercises', exact: true })
+  await library.click()
+  await expect(page.getByRole('heading', { name: 'Daily warm-up' })).toBeVisible()
+  const steps = page.getByRole('dialog').locator('ol button')
+  await expect(steps).toHaveText([
+    /Three-note scale.*Humming/,
+    /Siren.*Lip roll/,
+    /Repeated notes.*Ma/,
+    /Five-note scale.*La/,
+    /Major triad.*Humming/,
+    /Descending steps.*Sol–fa–mi–re–do/,
+  ])
+  await steps.first().click()
+  await expect(page.locator('.variation-choice option:checked')).toHaveText('Humming')
+  await expect(page).toHaveURL(/variation=hum&speed=0.75/)
+  await expect(page.getByRole('button', { name: 'Share' })).toBeEnabled()
+  await library.click()
+  const chromatic = page.getByRole('button', { name: 'Chromatic Scale' })
+  await expect(chromatic).toBeHidden()
+  await page.getByText('More exercises').click()
+  await chromatic.click()
+  await expect(page.locator('h1')).toHaveText('Chromatic Scale')
+  await library.click()
+  await expect(chromatic).toBeVisible()
+})
+
+test('the YouTube link follows the selected sound and language and disappears without a match', async ({ page }) => {
+  await page.goto('/#exercise=1-2-3-4-5-4-3-2-1')
+  const video = page.getByRole('link', { name: /YouTube/ })
+  await expect(video).toHaveAttribute('href', 'https://www.youtube.com/watch?v=d9aKmDCxd6M&t=294s')
+  await expect(video).toHaveAttribute('target', '_blank')
+  await expect(video).toHaveAttribute('rel', /noopener/)
+  await page.getByLabel('Sing with').selectOption({ label: 'La' })
+  await expect(video).toHaveAttribute('href', 'https://www.youtube.com/watch?v=VYUauRH5q84&t=32s')
+  await page.getByLabel('Language').selectOption('uk')
+  await expect(video).toHaveAccessibleName('Дивитися на YouTube')
+  await expect(video).toHaveAttribute('href', /VYUauRH5q84&t=32s$/)
+  await page.locator('.variation-choice select').selectOption({ label: 'Ла–ра' })
+  await expect(video).toHaveCount(0)
+  await page.goto('/#exercise=1-2-3-2-1&variation=iiii')
+  await expect(video).toHaveAccessibleName(/Вправа 3/)
+})
+
+test('changing a sound in the editor drops its old demonstration', async ({ page }) => {
+  await page.goto('/#exercise=1-2-3-4-5-4-3-2-1&variation=original')
+  const video = page.getByRole('link', { name: /YouTube/ })
+  await expect(video).toBeVisible()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: /Variations/ }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Edit' }).first().click()
+  await dialog.getByLabel('Variation name').fill('Ba')
+  await dialog.getByRole('textbox', { name: 'Syllables', exact: true }).fill('ba ba ba ba ba ba ba ba ba')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Practice', exact: true }).click()
+  await expect(page.locator('.variation-choice option:checked')).toHaveText('Ba')
+  await expect(video).toHaveCount(0)
+})
+
 test('JSON tools follow the development flag independently of practice links', async ({ page }) => {
   const enabled = process.env.export_import_enabled === 'true'
   const button = (name: string) => page.getByRole('button', { name, exact: true })

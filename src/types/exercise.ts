@@ -23,6 +23,7 @@ export interface Variation {
   id: string;
   name: string;
   description?: string;
+  youtube?: { id: string; start?: number; exercise?: number };
   mode: 'original' | 'custom' | 'silent';
   text?: string;
 }

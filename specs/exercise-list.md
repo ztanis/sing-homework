@@ -27,11 +27,11 @@ Opening the dialog stops playback and clears the previous search. The close butt
 | Group | Contents and order |
 | --- | --- |
 | My exercises | Signed-out users see exercises saved in this browser. Recently opened or saved exercises appear first. Remaining cloud entries precede local entries. |
-| Presets | Built-in exercises sorted by title in the current language. Presets can be opened and copied but cannot be deleted. |
+| Presets | **Daily warm-up** presents six exercises in practice order. **More exercises** lists the remaining presets alphabetically and opens automatically when one is selected. Presets can be opened and copied but cannot be deleted. |
 
 Presets use the singer’s app language, including when opened from a practice link or a shared list. Changing languages updates the title, guidance, variation names and sung syllables while keeping the same piece. If the variation is unavailable in the new language, the preset uses its default. Edited drafts and saved copies keep their own text.
 
-Rows show only the title. A checkmark highlights the current exercise. The browser remembers the selected tab. The library hides **My exercises** and **Lists** when empty. If the remembered tab is unavailable, the library opens **My exercises** when it has entries and **Presets** otherwise. On phones the picker fills the screen. Only the results scroll.
+Daily warm-up rows show a suggested variation below the title. Other rows show only the title. A checkmark highlights the current exercise. The browser remembers the selected tab. The library hides **My exercises** and **Lists** when empty. If the remembered tab is unavailable, the library opens **My exercises** when it has entries and **Presets** otherwise. On phones the picker fills the screen. Only the results scroll.
 
 Use **⋯** on a personal exercise to edit, duplicate or delete it. Duplicate opens an unsaved copy in Edit.
 
@@ -47,7 +47,7 @@ Empty groups are hidden. When no group matches, the dialog displays a message an
 | New Exercise | Open Edit with a new name, one blank piece and focus in Notes. |
 | Import | Choose a JSON file. A valid file opens as a new local draft in Practice on Piece 1. Saving adds it to My exercises. |
 
-On successful replacement, the library closes, the previous deletion undo is cleared and the configured default variation is selected. Speed, transpose, piano octave and Auto play carry over. A [practice link](practice.md#sharing) instead supplies its own settings.
+On successful replacement, the library closes and the previous deletion undo is cleared. Daily warm-up opens the suggested variation. Search results, teacher lists and other rows use the saved default. Speed, transpose, piano octave and Auto play carry over. A [practice link](practice.md#sharing) instead supplies its own settings.
 
 ## Replacing a draft
 

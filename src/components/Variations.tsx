@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline'
 import { useI18n } from '../i18n'
 import { choices, label, syllables } from '../lib/variations'
 import { readPiece } from '../lib/music'
@@ -9,6 +10,32 @@ import { Modal } from './Modal'
 export function useCopy() {
   const { locale } = useI18n()
   return (en: string, uk: string) => (locale === 'uk' ? uk : en)
+}
+
+export function VariationVideo({ video, stop }: { video: Variation['youtube']; stop: () => void }) {
+  const c = useCopy()
+  // Imported and shared exercises can also supply variation data.
+  if (!video || typeof video.id !== 'string' || !/^[\w-]{11}$/.test(video.id)) return null
+  const url = new URL('https://www.youtube.com/watch')
+  url.searchParams.set('v', video.id)
+  if (video.start && Number.isSafeInteger(video.start) && video.start > 0) {
+    url.searchParams.set('t', video.start + 's')
+  }
+  return (
+    <a
+      className="link inline-flex items-center gap-1 py-1 text-sm font-medium hover:underline"
+      href={url.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={stop}
+    >
+      <span>
+        <span className="max-sm:sr-only">{c('Watch on ', 'Дивитися на ')}</span>YouTube
+        {Number.isSafeInteger(video.exercise) && c(' · Exercise ', ' · Вправа ') + video.exercise}
+      </span>
+      <ArrowTopRightOnSquareIcon className="h-4 w-4" aria-hidden="true" />
+    </a>
+  )
 }
 
 export function Guidance({ text }: { text: string }) {
@@ -76,6 +103,10 @@ export function Variations({
               description: draft.description?.trim() || undefined,
               id: draft.id || crypto.randomUUID(),
               text: draft.mode === 'custom' ? draft.text?.trim() : undefined,
+            }
+            const previous = vs.find((item) => item.id === v.id)
+            if (previous && (previous.name !== v.name || previous.mode !== v.mode || previous.text !== v.text)) {
+              delete v.youtube
             }
             change({
               ...exercise,

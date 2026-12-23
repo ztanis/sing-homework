@@ -1,43 +1,51 @@
 {
   "name": "Three-note scale · 1-2-3-2-1",
-  "description": "Beginner · Match small changes in pitch by ear. Listen once, then sing the three steps up and retrace them to the starting note.",
+  "description": "Beginner · Sing up two steps and back down. Match the piano on each note.",
   "defaultVariationId": "lip-roll",
   "variations": [
     {
       "id": "lip-roll",
       "name": "Lip roll",
       "mode": "silent",
-      "description": "Use the buzz to check for steady airflow. Let your lips flutter gently through all five notes."
+      "description": "Let your lips flutter gently on one breath through all five notes."
     },
     {
       "id": "hum",
-      "name": "Humming (mormorando)",
+      "name": "Humming",
       "mode": "silent",
-      "description": "Hear the pitch clearly without changing vowels. Rest your lips together and leave a little space between your teeth."
+      "description": "Close your lips lightly, leave your teeth apart and hum one soft “mm”.",
+      "youtube": { "id": "T5gvtBzmiBk" }
     },
     {
       "id": "rolled-r",
       "name": "Rolled R",
       "mode": "silent",
-      "description": "Practise keeping the tongue loose. Start a light roll and let it continue as the pitch changes."
+      "description": "Roll the tip of your tongue just behind your upper teeth as you change notes."
     },
     {
       "id": "iiii",
       "name": "Sustained ee",
       "mode": "silent",
-      "description": "Listen for a smooth connection between notes. Sing one long ee with your jaw still."
+      "description": "Sing one long “ee” as in “see”. Keep your jaw relaxed as the pitch changes.",
+      "youtube": { "id": "CY4dMXlGngw", "exercise": 3 }
     },
     {
       "id": "mi-me-ma",
       "name": "Mi–me–ma–mo–mu",
       "mode": "custom",
-      "description": "Keep the tone even through five vowels. Make each M short so the vowel lands on the beat.",
+      "description": "Sing one syllable per note. Keep the “m” short and land on “ma” at the top.",
       "text": "mi me ma mo mu"
     }
   ],
   "pieces": [
     { "noteInput": "c d e d | c", "lyricsInput": "" },
     { "noteInput": "c# d# f d# | c#", "lyricsInput": "" },
-    { "noteInput": "d e f# e | d", "lyricsInput": "" }
+    { "noteInput": "d e f# e | d", "lyricsInput": "" },
+    { "noteInput": "d# f g f | d#", "lyricsInput": "" },
+    { "noteInput": "e f# g# f# | e", "lyricsInput": "" },
+    { "noteInput": "f g a g | f", "lyricsInput": "" },
+    { "noteInput": "f# g# a# g# | f#", "lyricsInput": "" },
+    { "noteInput": "g a b a | g", "lyricsInput": "" },
+    { "noteInput": "g# a# c5 a# | g#", "lyricsInput": "" }
   ]
 }

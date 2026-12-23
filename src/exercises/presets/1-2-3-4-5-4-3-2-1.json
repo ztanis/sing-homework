@@ -1,39 +1,42 @@
 {
   "name": "Five-note scale",
-  "description": "Beginner · For even timing, give the top note a full beat.",
+  "description": "Beginner · Sing five notes up and back, one beat per note.",
   "defaultVariationId": "legacy-1",
   "variations": [
     {
       "id": "original",
       "name": "La",
       "mode": "custom",
-      "description": "Use one vowel to hear uneven steps. Touch the tip of your tongue just behind your upper teeth for each L.",
-      "text": "la la la la la la la la la"
+      "description": "Sing “la” on each note. Touch your tongue lightly behind your upper teeth for each “l”.",
+      "text": "la la la la la la la la la",
+      "youtube": { "id": "VYUauRH5q84", "start": 32 }
     },
     {
       "id": "legacy-0",
       "name": "Rolled R",
       "mode": "silent",
-      "description": "A continuous roll makes breaks in airflow easy to hear. Let the tongue flutter through the change of direction."
+      "description": "Roll one continuous “r”. Keep the tip of your tongue loose as you turn at the top.",
+      "youtube": { "id": "2yI8nZOM0m4", "start": 32 }
     },
     {
       "id": "legacy-1",
       "name": "Lip roll",
       "mode": "silent",
-      "description": "Keep a light buzz for steady airflow."
+      "description": "Keep your lips loose and the buzz steady as you change direction.",
+      "youtube": { "id": "d9aKmDCxd6M", "start": 294 }
     },
     {
       "id": "legacy-2",
       "name": "Ru–ri",
       "mode": "custom",
-      "description": "Keep the pitch steady as your lips change shape. Round them for ru and relax them for ri.",
+      "description": "Alternate “ru” and “ri”, one per note. Round your lips for “ru” and relax them for “ri”.",
       "text": "ru ri ru ri ru ri ru ri ru"
     },
     {
       "id": "legacy-3",
       "name": "La–ra",
       "mode": "custom",
-      "description": "Build tongue agility by alternating two consonants. Keep the same open vowel and make each tongue touch brief.",
+      "description": "Alternate “la” and “ra” on each step. Keep the “ah” sound the same.",
       "text": "la ra la ra la ra la ra la"
     }
   ],
@@ -43,6 +46,9 @@
     { "noteInput": "d4 e4 f#4 g4 | a4 g4 f#4 e4 | d4", "lyricsInput": "" },
     { "noteInput": "d#4 f4 g4 g#4 | a#4 g#4 g4 f4 | d#4", "lyricsInput": "" },
     { "noteInput": "e4 f#4 g#4 a4 | b4 a4 g#4 f#4 | e4", "lyricsInput": "" },
-    { "noteInput": "f4 g4 a4 a#4 | c5 a#4 a4 g4 | f4", "lyricsInput": "" }
+    { "noteInput": "f4 g4 a4 a#4 | c5 a#4 a4 g4 | f4", "lyricsInput": "" },
+    { "noteInput": "f#4 g#4 a#4 b4 | c#5 b4 a#4 g#4 | f#4", "lyricsInput": "" },
+    { "noteInput": "g4 a4 b4 c5 | d5 c5 b4 a4 | g4", "lyricsInput": "" },
+    { "noteInput": "g#4 a#4 c5 c#5 | d#5 c#5 c5 a#4 | g#4", "lyricsInput": "" }
   ]
 }
