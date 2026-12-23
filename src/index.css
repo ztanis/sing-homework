@@ -80,7 +80,6 @@ select,
 .btn,
 .top,
 .brand,
-.brand span,
 .account,
 nav,
 .modes,
@@ -161,11 +160,9 @@ nav,
 .top a.brand:hover {
   color: var(--accent);
 }
-.brand span {
-  justify-content: center;
-  color: white;
-  background: #43338a;
-  border-radius: 12px;
+.brand::before {
+  content: '';
+  background: url('/home-note.svg') center / contain no-repeat;
   width: 38px;
   height: 38px;
   flex: none;
@@ -612,7 +609,7 @@ article.card {
   .brand {
     gap: 8px;
   }
-  .brand span {
+  .brand::before {
     width: 32px;
     height: 32px;
   }

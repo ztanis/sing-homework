@@ -2,7 +2,6 @@ import { PageLink } from './PageLink'
 import { ArrowRightIcon, MusicalNoteIcon, AdjustmentsHorizontalIcon, MicrophoneIcon, CheckCircleIcon } from '@heroicons/react/24/outline'
 import { PlayIcon, StopIcon } from '@heroicons/react/24/solid'
 import { useI18n } from '../i18n'
-import { Wave } from './Wave'
 import { usePlayer } from './usePlayer'
 import './landing.css'
 
@@ -83,7 +82,7 @@ export default function LandingPage({ resume, addExercise }: { resume?: () => vo
   return (
     <div className="landing" lang={locale}>
       <header>
-        <div className="brand"><span><Wave /></span>Sing Homework</div>
+        <div className="brand">Sing Homework</div>
         <nav>
           <a href="#steps">{words.steps}</a>
           <a href="#people">{words.people}</a>

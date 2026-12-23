@@ -15,7 +15,6 @@
 }
 .landing header { min-height: 92px; gap: 25px }
 .landing .brand { max-width: none; flex: 0 1 auto; margin-right: auto; font-size: 25px; gap: 10px }
-.landing .brand span { background: var(--purple) }
 .landing nav { order: 0; margin: 0 15px 0 0; gap: 34px; width: auto }
 .landing a { font-weight: 600; gap: 11px; justify-content: center }
 .landing nav a:hover { color: var(--purple); text-decoration: underline }
@@ -135,7 +134,7 @@
   .landing { --measure: 92% }
   .landing header { gap: 8px; min-height: 70px }
   .landing .brand { font-size: 19px; gap: 6px }
-  .landing .brand span { width: 30px; height: 30px; border-radius: 9px }
+  .landing .brand::before { width: 30px; height: 30px }
   .landing .open-app { padding: 10px 14px; font-size: 14px }
   .landing .open-app svg { display: none }
   .landing .intro, .landing ol, .landing ul { grid-template-columns: 1fr; gap: 36px; text-align: center }
@@ -151,6 +150,6 @@
   .landing ul { gap: 20px }
 }
 @media (max-width: 380px) {
-  .landing .brand span { display: none }
+  .landing .brand::before { display: none }
   .landing .open-app { padding-inline: 9px }
 }

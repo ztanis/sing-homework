@@ -11,7 +11,6 @@ import { AuthPanel } from './AuthPanel'
 import { useI18n } from '../i18n'
 
 import { PageLink } from './PageLink'
-import { Wave } from './Wave'
 
 type HeaderProps = {
   home: () => void
@@ -41,9 +40,6 @@ export function WorkspaceHeader({
   return (
     <header className="top">
       <PageLink className="brand" href="?welcome" title={t('app.home')} navigate={home}>
-        <span>
-          <Wave />
-        </span>
         {t('app.title')}
       </PageLink>
       <button
