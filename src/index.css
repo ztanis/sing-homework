@@ -218,12 +218,14 @@ main {
   padding: 30px 34px;
   border-radius: 22px;
 }
-.art {
+.banner::before {
+  content: '';
+  background: url('./constellation.svg') center / contain no-repeat;
   position: absolute;
   right: 0;
   bottom: 0;
-  height: 170px;
-  max-width: 39%;
+  width: min(410px, 39%);
+  aspect-ratio: 410 / 170;
 }
 .banner > div {
   position: relative;
@@ -624,15 +626,15 @@ article.card {
   .banner > div {
     width: 100%;
   }
-  .art {
-    height: 66px;
-    max-width: none;
-    right: -44px;
-    top: -8px;
+  .banner::before {
+    width: 104px;
+    right: -8px;
+    top: -4px;
+    bottom: auto;
   }
   .banner small {
     display: block;
-    max-width: 70%;
+    max-width: 65%;
     letter-spacing: 1px;
   }
   h1 {
@@ -730,9 +732,8 @@ article.card {
   }
 }
 @media (max-width: 360px) {
-  .banner .art {
-    height: 48px;
-    right: -34px;
+  .banner::before {
+    width: 98px;
   }
   .banner h1 {
     max-width: 100%;

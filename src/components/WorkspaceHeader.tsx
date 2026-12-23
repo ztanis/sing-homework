@@ -119,18 +119,6 @@ export function Banner({
   const { t } = useI18n()
   return (
     <section className="banner">
-      <svg aria-hidden="true" className="art" viewBox="0 0 410 170">
-        <circle cx="260" cy="89" r="67" fill="#ffab82" />
-        {Array.from({ length: 20 }, (_, j) => (
-          <path
-            key={j}
-            d={`M0 ${180 + j * 4} Q90 ${-80 + j * 9} 196 ${72 + j * 5} T430 ${5 + j * 5}`}
-            fill="none"
-            stroke="#674ab9"
-            strokeWidth="1.7"
-          />
-        ))}
-      </svg>
       <div>
         <small>{tag}</small>
         <h1>

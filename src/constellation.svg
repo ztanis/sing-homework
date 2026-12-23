@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 410 170">
+  <defs>
+    <path id="star" d="M0-12 Q1-1 10 0 Q1 1 0 12 Q-1 1-10 0 Q-1-1 0-12"/>
+  </defs>
+  <path d="M32 126L90 81 146 99 209 29 258 72 314 49 367 106 415 83"
+        stroke="#9182cf" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+  <use href="#star" transform="translate(32 126) scale(0.8)" fill="#5940ba"/>
+  <use href="#star" transform="translate(90 81) scale(1.8)" fill="#008679"/>
+  <use href="#star" transform="translate(146 99) scale(1)" fill="#302561"/>
+  <use href="#star" transform="translate(209 29) scale(2.5)" fill="#5940ba"/>
+  <use href="#star" transform="translate(258 72) scale(0.8)" fill="#302561"/>
+  <use href="#star" transform="translate(314 49) scale(1.5)" fill="#f27293"/>
+  <use href="#star" transform="translate(367 106) scale(2.8)" fill="#5940ba"/>
+  <use href="#star" transform="translate(62 9) scale(0.2)" fill="#fffaf0"/>
+  <use href="#star" transform="translate(199 88) scale(0.3)" fill="#a997f5"/>
+  <use href="#star" transform="translate(336 12) scale(0.4)" fill="#fffaf0"/>
+  <use href="#star" transform="translate(134 91) scale(0.2)" fill="#a997f5"/>
+  <use href="#star" transform="translate(271 15) scale(0.3)" fill="#fffaf0"/>
+  <use href="#star" transform="translate(69 94) scale(0.4)" fill="#a997f5"/>
+  <use href="#star" transform="translate(206 18) scale(0.2)" fill="#fffaf0"/>
+  <use href="#star" transform="translate(343 97) scale(0.3)" fill="#a997f5"/>
+  <use href="#star" transform="translate(141 21) scale(0.4)" fill="#fffaf0"/>
+  <use href="#star" transform="translate(278 100) scale(0.2)" fill="#a997f5"/>
+  <use href="#star" transform="translate(76 24) scale(0.3)" fill="#fffaf0"/>
+  <use href="#star" transform="translate(213 103) scale(0.4)" fill="#a997f5"/>
+  <use href="#star" transform="translate(350 27) scale(0.2)" fill="#fffaf0"/>
+  <use href="#star" transform="translate(148 106) scale(0.3)" fill="#a997f5"/>
+  <use href="#star" transform="translate(285 30) scale(0.4)" fill="#fffaf0"/>
+  <use href="#star" transform="translate(83 109) scale(0.2)" fill="#a997f5"/>
+  <use href="#star" transform="translate(220 33) scale(0.3)" fill="#fffaf0"/>
+  <use href="#star" transform="translate(357 112) scale(0.4)" fill="#a997f5"/>
+  <use href="#star" transform="translate(155 36) scale(0.2)" fill="#fffaf0"/>
+  <use href="#star" transform="translate(292 115) scale(0.3)" fill="#a997f5"/>
+  <use href="#star" transform="translate(90 39) scale(0.4)" fill="#fffaf0"/>
+  <use href="#star" transform="translate(227 118) scale(0.2)" fill="#a997f5"/>
+</svg>
